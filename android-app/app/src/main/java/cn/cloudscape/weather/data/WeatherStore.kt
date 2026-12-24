@@ -104,6 +104,9 @@ interface CityDao {
     @RoomQuery("DELETE FROM saved_city WHERE cityId = :cityId AND isPinned = 0")
     suspend fun delete(cityId: String)
 
+    @RoomQuery("DELETE FROM saved_city WHERE isPinned = 0")
+    suspend fun deleteAddedCities()
+
     @RoomQuery("SELECT COUNT(*) FROM saved_city")
     suspend fun count(): Int
 }
@@ -132,6 +135,15 @@ data class DailyForecast(
     val highC: Int?,
     val lowC: Int?,
     val precipitation: Int?,
+    val daySummary: String? = null,
+    val nightCondition: String? = null,
+    val nightSummary: String? = null,
+    val nightPrecipitation: Int? = null,
+    val rainAmount: Double? = null,
+    val windSpeed: Double? = null,
+    val humidity: Int? = null,
+    val uvIndex: Int? = null,
+    val visibilityKm: Double? = null,
 )
 
 data class HourlyForecast(
@@ -177,6 +189,8 @@ class WeatherRepository(private val dao: WeatherDao, private val cityDao: CityDa
 
     suspend fun removeCity(cityId: String) = cityDao.delete(cityId)
 
+    suspend fun removeAddedCities() = cityDao.deleteAddedCities()
+
     suspend fun refresh(city: SavedCity): WeatherOverview {
         val config = WeatherApi.clientConfig().weatherApi
         val overview = WeatherApi.overview(config, UUID.randomUUID().toString(), city.latitude, city.longitude)
@@ -191,6 +205,15 @@ class WeatherRepository(private val dao: WeatherDao, private val cityDao: CityDa
                 highC = detail.tempHi?.toInt(),
                 lowC = detail.tempLo?.toInt(),
                 precipitation = detail.day?.precip,
+                daySummary = detail.day?.summary,
+                nightCondition = detail.night?.cap ?: detail.night?.pvdrCap,
+                nightSummary = detail.night?.summary,
+                nightPrecipitation = detail.night?.precip,
+                rainAmount = detail.rainAmount,
+                windSpeed = listOfNotNull(detail.day?.windSpd, detail.night?.windSpd).maxOrNull(),
+                humidity = detail.rh,
+                uvIndex = detail.uv,
+                visibilityKm = detail.vis,
             )
         }
         val hourly = weather.forecast?.days.orEmpty().flatMap { it.hourly.orEmpty() }.take(24).map { hour ->
@@ -278,8 +301,19 @@ data class DailyDetail(
     val tempHi: Double? = null,
     val tempLo: Double? = null,
     val day: DayPart? = null,
+    val night: DayPart? = null,
+    val rainAmount: Double? = null,
+    val rh: Int? = null,
+    val uv: Int? = null,
+    val vis: Double? = null,
 )
-data class DayPart(val cap: String? = null, val pvdrCap: String? = null, val precip: Int? = null)
+data class DayPart(
+    val cap: String? = null,
+    val pvdrCap: String? = null,
+    val precip: Int? = null,
+    val summary: String? = null,
+    val windSpd: Double? = null,
+)
 data class CurrentWeather(
     val temp: Double? = null,
     val feels: Double? = null,

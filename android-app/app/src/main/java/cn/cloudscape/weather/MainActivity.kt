@@ -1,26 +1,31 @@
 package cn.cloudscape.weather
 
 import android.os.Bundle
+import android.content.Context
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,20 +40,19 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -64,6 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -78,24 +84,24 @@ import cn.cloudscape.weather.data.DailyForecast
 import cn.cloudscape.weather.data.HourlyForecast
 import cn.cloudscape.weather.data.SavedCity
 import cn.cloudscape.weather.data.WeatherDatabase
-import cn.cloudscape.weather.data.WeatherOverview
 import cn.cloudscape.weather.data.WeatherRepository
 import cn.cloudscape.weather.data.WeatherSnapshot
 import cn.cloudscape.weather.data.PlaceSuggestion
 import cn.cloudscape.weather.worker.WeatherRefreshWorker
 import cn.cloudscape.weather.widget.WeatherWidget
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
-private val Blue = Color(0xFF164FC4)
 private val Ink = Color.White
 private val Muted = Color(0xB3FFFFFF)
-private val Canvas = Color(0xFF164FC4)
 private val Glass = Color(0x33203366)
 private val GlassLine = Color(0x40FFFFFF)
+private val SkyBackground = Brush.linearGradient(listOf(Color(0xFF164FC4), Color(0xFF2B74E2), Color(0xFF4F95F2), Color(0xFF74B3FB)))
+private val NightBackground = Brush.linearGradient(listOf(Color(0xFF0B1430), Color(0xFF162951), Color(0xFF315586)))
 
 class MainActivity : ComponentActivity() {
     private lateinit var repository: WeatherRepository
@@ -103,10 +109,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val database = WeatherDatabase.getInstance(applicationContext)
         repository = WeatherRepository(database.weatherDao(), database.cityDao())
         cityFlow = repository.observeCities()
-        scheduleBackgroundRefresh()
         lifecycleScope.launch { repository.ensureDefaultCity() }
 
         setContent {
@@ -117,15 +123,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun scheduleBackgroundRefresh() {
+}
+
+private fun scheduleBackgroundRefresh(context: Context, enabled: Boolean) {
+    val manager = WorkManager.getInstance(context)
+    if (enabled) {
         val request = PeriodicWorkRequestBuilder<WeatherRefreshWorker>(30, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        WorkManager.getInstance(this).enqueueUniquePeriodicWork(
+        manager.enqueueUniquePeriodicWork(
             WeatherRefreshWorker.UNIQUE_WORK,
             ExistingPeriodicWorkPolicy.KEEP,
             request,
         )
+    } else {
+        manager.cancelUniqueWork(WeatherRefreshWorker.UNIQUE_WORK)
     }
 }
 
@@ -135,36 +147,58 @@ private enum class AppPage { WEATHER, CITIES, ABOUT }
 private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
     var page by remember { mutableStateOf(AppPage.WEATHER) }
     var selectedCityId by remember { mutableStateOf("guangzhou") }
-    LaunchedEffect(cities, selectedCityId) {
+    LaunchedEffect(cities) {
         if (cities.isNotEmpty() && cities.none { it.cityId == selectedCityId }) {
             selectedCityId = cities.first().cityId
         }
     }
-    val snapshotFlow = remember(selectedCityId) { repository.observe(selectedCityId) }
-    val snapshot by snapshotFlow.collectAsState(initial = null)
     val forecastCache by remember(selectedCityId) { repository.observeForecast(selectedCityId) }
         .collectAsState(initial = null)
-    val cachedForecast = remember(forecastCache) { repository.parseForecast(forecastCache) }
+    val cityForecast = forecastCache?.takeIf { it.cityId == selectedCityId }
+    val cachedForecast = remember(cityForecast) { repository.parseForecast(cityForecast) }
+    val snapshots by remember(repository) { repository.observeSnapshots() }.collectAsState(initial = emptyList())
+    val snapshotsByCity = remember(snapshots) { snapshots.associateBy { it.cityId } }
+    val snapshot = snapshotsByCity[selectedCityId]
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
-    var detail by remember { mutableStateOf<WeatherOverview?>(null) }
+    var selectedHourIndex by remember(selectedCityId) { mutableStateOf(0) }
+    var selectedDay by remember { mutableStateOf<DailyForecast?>(null) }
+    var showSearch by remember { mutableStateOf(false) }
+    var confirmReset by remember { mutableStateOf(false) }
+    val preferences = remember(context) { context.getSharedPreferences("weather_preferences", Context.MODE_PRIVATE) }
+    var useFahrenheit by remember { mutableStateOf(preferences.getBoolean("fahrenheit", false)) }
+    var nightMode by remember { mutableStateOf(preferences.getBoolean("night", false)) }
+    var autoRefresh by remember { mutableStateOf(preferences.getBoolean("auto_refresh", true)) }
+    val background = if (nightMode) NightBackground else SkyBackground
+    val dialogColor = if (nightMode) Color(0xFF162951) else Color(0xFF173B7B)
 
-    LaunchedEffect(cities, selectedCityId, snapshot) {
-        val selected = cities.firstOrNull { it.cityId == selectedCityId } ?: cities.firstOrNull() ?: return@LaunchedEffect
-        if (repositorySnapshotMissing(snapshot)) {
-            runCatching { repository.refresh(selected) }
-        }
+    LaunchedEffect(autoRefresh) { scheduleBackgroundRefresh(context, autoRefresh) }
+    BackHandler(showSearch || page != AppPage.WEATHER) {
+        if (showSearch) showSearch = false else page = AppPage.WEATHER
     }
 
-    Scaffold(containerColor = Canvas) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            if (page == AppPage.WEATHER) {
+    val selectedCity = cities.firstOrNull { it.cityId == selectedCityId }
+    LaunchedEffect(selectedCity) {
+        if (selectedCity != null && snapshot == null) runCatching { repository.refresh(selectedCity) }
+    }
+
+    Scaffold(containerColor = Color.Transparent) { padding ->
+        Column(Modifier.fillMaxSize().background(background).padding(padding)) {
+            if (showSearch) {
+                CitySearchPage(repository, cities, onDismiss = { showSearch = false }, onAdded = { city ->
+                    selectedCityId = city.cityId
+                    showSearch = false
+                    page = AppPage.WEATHER
+                })
+            } else if (page == AppPage.WEATHER) {
                 WeatherPage(
-                    city = cities.firstOrNull { it.cityId == selectedCityId },
+                    city = selectedCity,
                     snapshot = snapshot,
                     dailyForecast = cachedForecast.first,
                     hourlyForecast = cachedForecast.second,
+                    selectedHourIndex = selectedHourIndex,
+                    useFahrenheit = useFahrenheit,
                     isRefreshing = refreshing,
                     onRefresh = {
                         val city = cities.firstOrNull { it.cityId == selectedCityId } ?: return@WeatherPage
@@ -173,8 +207,8 @@ private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
                             try {
                                 runCatching { repository.refresh(city) }
                                     .onSuccess {
-                                        detail = it
                                         WeatherWidget().updateAll(context)
+                                        Toast.makeText(context, "天气已更新", Toast.LENGTH_SHORT).show()
                                     }
                                     .onFailure { Toast.makeText(context, "刷新失败，继续显示缓存", Toast.LENGTH_SHORT).show() }
                             } finally {
@@ -183,31 +217,74 @@ private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
                         }
                     },
                     onCities = { page = AppPage.CITIES },
+                    onSearch = { showSearch = true },
                     onAbout = { page = AppPage.ABOUT },
-                    onForecast = { city ->
-                        scope.launch { runCatching { repository.refresh(city) }.onSuccess { detail = it } }
-                    },
+                    onHourSelected = { selectedHourIndex = it },
+                    onDaySelected = { selectedDay = it },
                 )
             } else if (page == AppPage.CITIES) {
                 CitiesPage(
                     repository = repository,
                     cities = cities,
+                    snapshots = snapshotsByCity,
                     selectedCityId = selectedCityId,
+                    useFahrenheit = useFahrenheit,
+                    onSearch = { showSearch = true },
                     onBack = { page = AppPage.WEATHER },
+                    onAbout = { page = AppPage.ABOUT },
                     onSelect = { city -> selectedCityId = city.cityId; page = AppPage.WEATHER },
                 )
             } else {
-                AboutPage(onWeather = { page = AppPage.WEATHER }, onCities = { page = AppPage.CITIES })
+                AboutPage(
+                    onWeather = { page = AppPage.WEATHER },
+                    onCities = { page = AppPage.CITIES },
+                    useFahrenheit = useFahrenheit,
+                    onUnitChanged = {
+                        useFahrenheit = it
+                        preferences.edit().putBoolean("fahrenheit", it).apply()
+                    },
+                    nightMode = nightMode,
+                    onNightModeChanged = {
+                        nightMode = it
+                        preferences.edit().putBoolean("night", it).apply()
+                    },
+                    onClearData = { confirmReset = true },
+                    autoRefresh = autoRefresh,
+                    onAutoRefreshChanged = { enabled ->
+                        autoRefresh = enabled
+                        preferences.edit().putBoolean("auto_refresh", enabled).apply()
+                    },
+                )
             }
         }
     }
 
-    detail?.let { overview ->
-        ForecastDialog(overview.forecast, onDismiss = { detail = null })
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            containerColor = dialogColor,
+            title = { Text("恢复默认设置？") },
+            text = { Text("已添加的城市将被移除，温度单位、夜间模式和自动刷新将恢复默认值。") },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("取消") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReset = false
+                    scope.launch {
+                        repository.removeAddedCities()
+                        repository.ensureDefaultCity()
+                        preferences.edit().clear().apply()
+                        selectedCityId = "guangzhou"
+                        useFahrenheit = false
+                        nightMode = false
+                        autoRefresh = true
+                        page = AppPage.WEATHER
+                    }
+                }) { Text("恢复默认") }
+            },
+        )
     }
+    selectedDay?.let { day -> DailyDetailDialog(day, useFahrenheit, dialogColor, onDismiss = { selectedDay = null }) }
 }
-
-private fun repositorySnapshotMissing(snapshot: WeatherSnapshot?) = snapshot == null
 
 @Composable
 private fun WeatherPage(
@@ -215,25 +292,29 @@ private fun WeatherPage(
     snapshot: WeatherSnapshot?,
     dailyForecast: List<DailyForecast>,
     hourlyForecast: List<HourlyForecast>,
+    selectedHourIndex: Int,
+    useFahrenheit: Boolean,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onCities: () -> Unit,
+    onSearch: () -> Unit,
     onAbout: () -> Unit,
-    onForecast: (SavedCity) -> Unit,
+    onHourSelected: (Int) -> Unit,
+    onDaySelected: (DailyForecast) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF164FC4), Color(0xFF2B74E2), Color(0xFF4F95F2), Color(0xFF74B3FB))))) {
+    Column(Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(36.dp).background(Color.White.copy(alpha = .16f), CircleShape), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.LocationOn, null, tint = Color.White)
+            IconButton(onClick = onSearch, modifier = Modifier.background(Color.White.copy(alpha = .16f), CircleShape)) {
+                Icon(Icons.Outlined.LocationOn, "查找地点", tint = Color.White)
             }
             Column(Modifier.weight(1f).clickable(onClick = onCities).padding(start = 4.dp)) {
                 Text(city?.cityName ?: "云境天气", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = Ink)
                 Text(city?.region?.takeIf(String::isNotBlank) ?: "我的城市", style = MaterialTheme.typography.labelMedium, color = Muted)
             }
-            IconButton(onClick = onCities) { Icon(Icons.Outlined.Search, contentDescription = "搜索城市", tint = Color.White) }
+            IconButton(onClick = onSearch) { Icon(Icons.Outlined.Search, contentDescription = "搜索城市", tint = Color.White) }
             IconButton(onClick = onRefresh, enabled = !isRefreshing) {
                 if (isRefreshing) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                 else Icon(Icons.Outlined.Refresh, contentDescription = "刷新天气", tint = Color.White)
@@ -241,14 +322,22 @@ private fun WeatherPage(
         }
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            HeroCard(snapshot)
+            HeroCard(snapshot, useFahrenheit)
             Spacer(Modifier.height(14.dp))
             GlassCard {
                 SectionTitle("◷  逐小时预报", "未来 24 小时 · 左右滑动")
                 Spacer(Modifier.height(10.dp))
                 if (hourlyForecast.isEmpty()) Text("暂无逐小时预报", color = Muted)
                 else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    hourlyForecast.take(24).forEach { HourlyForecastCard(it) }
+                    hourlyForecast.take(24).forEachIndexed { index, hour ->
+                        HourlyForecastCard(hour, index == selectedHourIndex, useFahrenheit) { onHourSelected(index) }
+                    }
+                }
+                hourlyForecast.getOrNull(selectedHourIndex)?.let { hour ->
+                    HorizontalDivider(color = Color.White.copy(alpha = .16f), modifier = Modifier.padding(top = 9.dp, bottom = 7.dp))
+                    val precipitation = hour.precipitation?.let { "$it%" } ?: "--"
+                    val wind = hour.windSpeed?.let { "${it.roundToInt()} km/h" } ?: "--"
+                    Text("${hour.time.substringAfter('T', hour.time).take(5)} · ${hour.condition} · 降水 $precipitation · 风 $wind", color = Muted, style = MaterialTheme.typography.labelSmall)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -256,15 +345,36 @@ private fun WeatherPage(
                 SectionTitle("♧  10 日预报", "点击任意一天查看详情")
                 Spacer(Modifier.height(4.dp))
                 if (dailyForecast.isEmpty()) Text("暂无逐日预报", color = Muted)
-                else dailyForecast.take(10).forEachIndexed { index, day -> ForecastRow(day, index == 0) }
+                else {
+                    val days = dailyForecast.take(10)
+                    val minimum = days.mapNotNull { it.lowC }.minOrNull()
+                    val maximum = days.mapNotNull { it.highC }.maxOrNull()
+                    days.forEachIndexed { index, day ->
+                        ForecastRow(day, index == 0, useFahrenheit, minimum, maximum) { onDaySelected(day) }
+                    }
+                }
             }
             Spacer(Modifier.height(12.dp))
-            snapshot?.let { WeatherDetails(it) }
+            snapshot?.let { WeatherDetails(it, useFahrenheit) }
             Spacer(Modifier.height(12.dp))
             GlassCard {
                 SectionTitle("♥  生活指数", "今日建议")
                 Spacer(Modifier.height(10.dp))
-                listOf("穿衣" to "舒适 · 薄长袖或衬衫", "雨伞" to "无需带伞 · 降水概率低", "运动" to "适宜 · 适合户外活动", "紫外线" to "中等 · 注意补水防晒").chunked(2).forEach { row ->
+                val rain = dailyForecast.firstOrNull()?.precipitation
+                val uv = snapshot?.uvIndex
+                listOf(
+                    "穿衣" to (snapshot?.let {
+                        when (it.feelsLikeC ?: it.temperatureC) {
+                            in Int.MIN_VALUE..9 -> "偏冷 · 注意保暖"
+                            in 10..19 -> "偏凉 · 建议带外套"
+                            in 20..27 -> "温和 · 可穿薄衣"
+                            else -> "炎热 · 建议穿透气衣物"
+                        }
+                    } ?: "暂无体感数据"),
+                    "雨伞" to (rain?.let { if (it >= 40) "降水 $it% · 建议带伞" else "降水 $it%" } ?: "暂无降水数据"),
+                    "空气质量" to (snapshot?.airQualityIndex?.let { "$it AQI" } ?: "暂无空气质量数据"),
+                    "紫外线" to (uv?.let { if (it >= 3) "指数 $it · 注意防晒" else "指数 $it" } ?: "暂无紫外线数据"),
+                ).chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                         row.forEach { (label, value) -> Column(Modifier.weight(1f).background(Color.White.copy(alpha = .09f), RoundedCornerShape(16.dp)).padding(11.dp)) {
                             Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
@@ -281,21 +391,21 @@ private fun WeatherPage(
 }
 
 @Composable
-private fun HourlyForecastCard(hour: HourlyForecast) {
+private fun HourlyForecastCard(hour: HourlyForecast, selected: Boolean, useFahrenheit: Boolean, onSelect: () -> Unit) {
     Column(
-            modifier = Modifier.background(Color.White.copy(alpha = .10f), RoundedCornerShape(18.dp)).padding(horizontal = 10.dp, vertical = 9.dp),
+            modifier = Modifier.width(62.dp).background(if (selected) Color.White.copy(alpha = .20f) else Color.White.copy(alpha = .10f), RoundedCornerShape(18.dp)).clickable(onClick = onSelect).padding(horizontal = 7.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(hour.time.substringAfter('T', hour.time).take(5).ifBlank { "--:--" }, color = Muted, style = MaterialTheme.typography.labelSmall)
         Text(weatherMark(hour.condition), color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(vertical = 3.dp))
-        Text(hour.temperatureC?.let { "$it°" } ?: "--", color = Ink, fontWeight = FontWeight.SemiBold)
+        Text(displayTemperature(hour.temperatureC, useFahrenheit), color = Ink, fontWeight = FontWeight.SemiBold)
         Text(hour.condition.take(5), color = Muted, style = MaterialTheme.typography.labelSmall)
         hour.precipitation?.let { Text("降水 $it%", color = Color(0xFFA5DCFF), style = MaterialTheme.typography.labelSmall) }
     }
 }
 
 @Composable
-private fun HeroCard(snapshot: WeatherSnapshot?) {
+private fun HeroCard(snapshot: WeatherSnapshot?, useFahrenheit: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
@@ -304,12 +414,12 @@ private fun HeroCard(snapshot: WeatherSnapshot?) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 24.dp)) {
             Text("实况 · ${snapshot?.updatedAt ?: "正在获取天气"}", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.background(Color.White.copy(alpha = .13f), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(snapshot?.temperatureC?.let { "$it°" } ?: "--°", color = Color.White, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light)
+                Text(displayTemperature(snapshot?.temperatureC, useFahrenheit), color = Color.White, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light)
                 Text(weatherMark(snapshot?.condition), color = Color.White, style = MaterialTheme.typography.displayLarge)
             }
             Text(snapshot?.condition ?: "正在获取天气", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
-                if (snapshot?.highC != null && snapshot.lowC != null) "最高 ${snapshot.highC}°  ·  最低 ${snapshot.lowC}°" else "今日天气概况",
+                if (snapshot != null) "最高 ${displayTemperature(snapshot.highC, useFahrenheit)} · 最低 ${displayTemperature(snapshot.lowC, useFahrenheit)}" else "今日天气概况",
                 color = Color.White.copy(alpha = 0.88f),
             )
         }
@@ -325,72 +435,77 @@ private fun SectionTitle(title: String, trailing: String) {
 }
 
 @Composable
-private fun MetricCard(title: String, value: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier, colors = CardDefaults.cardColors(containerColor = Glass), shape = RoundedCornerShape(20.dp), border = androidx.compose.foundation.BorderStroke(1.dp, GlassLine)) {
-        Column(Modifier.fillMaxWidth().padding(14.dp)) {
-            Text(title, color = Muted, style = MaterialTheme.typography.labelMedium)
-            Spacer(Modifier.height(8.dp))
-            Text(value, color = Ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
-@Composable
 private fun CitiesPage(
     repository: WeatherRepository,
     cities: List<SavedCity>,
+    snapshots: Map<String, WeatherSnapshot>,
     selectedCityId: String,
+    useFahrenheit: Boolean,
+    onSearch: () -> Unit,
     onBack: () -> Unit,
+    onAbout: () -> Unit,
     onSelect: (SavedCity) -> Unit,
 ) {
-    var showSearch by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回天气") }
-            Text("我的城市", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            IconButton(onClick = { showSearch = true }) { Icon(Icons.Outlined.Add, contentDescription = "添加城市") }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("城市", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = Color.White)
+                Text("已添加 ${cities.size} 个城市 · 当前：${cities.firstOrNull { it.cityId == selectedCityId }?.cityName.orEmpty()}", color = Muted, style = MaterialTheme.typography.labelMedium)
+            }
+            TextButton(onClick = { editing = !editing }) { Text(if (editing) "完成" else "编辑", color = Color.White) }
         }
         if (cities.isEmpty()) {
-            EmptyState("还没有城市", "搜索并添加城市以查看天气", onAdd = { showSearch = true })
+            EmptyState("还没有城市", "搜索并添加城市以查看天气", onAdd = onSearch)
         } else {
-            LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(cities, key = { it.cityId }) { city ->
-                    CityCard(city, city.cityId == selectedCityId, onSelect = { onSelect(city) }, onDelete = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                cities.forEach { city ->
+                    CityCard(city, snapshots[city.cityId], city.cityId == selectedCityId, editing, useFahrenheit, onSelect = { onSelect(city) }, onDelete = {
                         if (!city.isPinned) scope.launch { repository.removeCity(city.cityId) }
                     })
                 }
             }
         }
-        BottomNavigation(page = AppPage.CITIES, onWeather = onBack, onCities = {}, onAbout = {})
+        OutlinedButton(onClick = onSearch, modifier = Modifier.fillMaxWidth().padding(top = 14.dp), border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = .4f)), colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(contentColor = Color.White)) {
+            Icon(Icons.Outlined.Add, null)
+            Text("添加城市", modifier = Modifier.padding(start = 8.dp))
+        }
+        Text("点击城市卡片切换天气 · 开启「编辑」可移除城市\n当前定位城市不可移除，数据来源 MSN 天气", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 14.dp))
+        }
+        BottomNavigation(page = AppPage.CITIES, onWeather = onBack, onCities = {}, onAbout = onAbout)
     }
-    if (showSearch) CitySearchDialog(repository, cities, onDismiss = { showSearch = false }, onAdded = { city -> showSearch = false; onSelect(city) })
 }
 
 @Composable
-private fun CityCard(city: SavedCity, selected: Boolean, onSelect: () -> Unit, onDelete: () -> Unit) {
+private fun CityCard(city: SavedCity, snapshot: WeatherSnapshot?, selected: Boolean, editing: Boolean, useFahrenheit: Boolean, onSelect: () -> Unit, onDelete: () -> Unit) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onSelect),
+        modifier = Modifier.fillMaxWidth().clickable(enabled = !editing, onClick = onSelect),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = if (selected) Color.White.copy(alpha = .22f) else Glass),
         border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) Color.White.copy(alpha = .48f) else GlassLine),
     ) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 13.dp, bottom = 13.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(42.dp).background(Color.White.copy(alpha = if (selected) .24f else .12f), CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.LocationOn, null, tint = Color.White)
             }
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(city.cityName, color = Ink, fontWeight = FontWeight.SemiBold)
                 Text(city.region.ifBlank { city.country.ifBlank { "已添加城市" } }, color = Muted, style = MaterialTheme.typography.labelMedium)
+                Text(snapshot?.condition ?: "点击切换 · 等待天气", color = Muted, style = MaterialTheme.typography.labelSmall)
+                if (snapshot != null) Text("最高 ${displayTemperature(snapshot.highC, useFahrenheit)} / 最低 ${displayTemperature(snapshot.lowC, useFahrenheit)}", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
+            Text(displayTemperature(snapshot?.temperatureC, useFahrenheit), color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 4.dp))
+            if (snapshot != null) Text(weatherMark(snapshot.condition), color = Color.White, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 8.dp))
             if (city.isPinned) Text("定位", color = Color(0xFF9AF2C0), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(end = 8.dp))
-            else IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除${city.cityName}", tint = Muted) }
+            else if (editing) IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除${city.cityName}", tint = Color(0xFFFF9A9A)) }
         }
     }
 }
 
 @Composable
-private fun CitySearchDialog(
+private fun CitySearchPage(
     repository: WeatherRepository,
     cities: List<SavedCity>,
     onDismiss: () -> Unit,
@@ -400,48 +515,57 @@ private fun CitySearchDialog(
     var results by remember { mutableStateOf<List<PlaceSuggestion>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var addError by remember { mutableStateOf<String?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    var searchAttempt by remember { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
-    var searchJob by remember { mutableStateOf<Job?>(null) }
 
-    fun search(keyword: String) {
-        searchJob?.cancel()
-        if (keyword.isBlank()) { results = emptyList(); error = null; loading = false; return }
-        searchJob = scope.launch {
+    LaunchedEffect(query, searchAttempt) {
+        results = emptyList()
+        error = null
+        addError = null
+        loading = query.isNotBlank()
+        if (query.isNotBlank()) {
             delay(350)
-            loading = true
-            error = null
-            runCatching { repository.searchPlaces(keyword.trim()).value }
-                .onSuccess { results = it }
-                .onFailure { results = emptyList(); error = "搜索失败，请检查网络后重试" }
+            try {
+                results = repository.searchPlaces(query.trim()).value
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                error = "搜索失败，请检查网络后重试"
+            }
             loading = false
         }
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("搜索城市") },
-        text = {
-            Column(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxSize().imePadding().padding(horizontal = 18.dp, vertical = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, "关闭搜索", tint = Color.White) }
+                    Text("搜索城市", color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                }
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it; search(it) },
+                    onValueChange = { query = it },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("输入城市、区县或拼音") },
+                    placeholder = { Text("搜索城市或区县（支持拼音）", color = Muted) },
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedBorderColor = Color.White, unfocusedBorderColor = Color.White.copy(alpha = .45f), cursorColor = Color.White, focusedLeadingIconColor = Color.White, unfocusedLeadingIconColor = Color.White),
                     leadingIcon = { Icon(Icons.Outlined.Search, null) },
-                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = ""; search("") }) { Icon(Icons.Outlined.Close, "清空") } },
+                    trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, "清空") } },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { search(query) }),
+                    keyboardActions = KeyboardActions(onSearch = { searchAttempt++ }),
                 )
                 Spacer(Modifier.height(12.dp))
-                if (loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(12.dp))
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(vertical = 8.dp)) }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                if (loading) CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally).padding(12.dp), color = Color.White)
+                error?.let { Text(it, color = Color(0xFFFFC4C4), modifier = Modifier.padding(vertical = 8.dp)) }
+                addError?.let { Text(it, color = Color(0xFFFFC4C4), modifier = Modifier.padding(vertical = 8.dp)) }
                 if (query.isBlank()) {
                     Text("热门城市", style = MaterialTheme.typography.labelLarge, color = Muted, modifier = Modifier.padding(vertical = 8.dp))
                     val popular = listOf("上海", "北京", "深圳", "杭州", "成都")
                     popular.forEach { name ->
-                        Row(Modifier.fillMaxWidth().clickable { query = name; search(name) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Outlined.LocationOn, null, tint = Blue)
+                        Row(Modifier.fillMaxWidth().clickable { query = name }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.LocationOn, null, tint = Color.White)
                             Text(name, modifier = Modifier.padding(start = 10.dp), color = Ink)
                         }
                     }
@@ -451,51 +575,53 @@ private fun CitySearchDialog(
                 results.take(6).forEach { place ->
                     val alreadyAdded = cities.any { it.cityId == place.id }
                     Row(
-                        Modifier.fillMaxWidth().clickable(enabled = !alreadyAdded) {
-                            scope.launch { runCatching { repository.addCity(place) }.onSuccess(onAdded) }
+                        Modifier.fillMaxWidth().clickable(enabled = !alreadyAdded && !adding) {
+                            adding = true
+                            addError = null
+                            scope.launch {
+                                try {
+                                    onAdded(repository.addCity(place))
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (_: Exception) {
+                                    addError = "无法添加此地点，请重试或选择其他地点"
+                                } finally {
+                                    adding = false
+                                }
+                            }
                         }.padding(vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Outlined.LocationOn, null, tint = Blue)
+                        Icon(Icons.Outlined.LocationOn, null, tint = Color.White)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(place.name ?: "未命名地点", color = Ink, fontWeight = FontWeight.Medium)
                             Text(place.address?.text ?: place.address?.addressRegion.orEmpty(), color = Muted, style = MaterialTheme.typography.labelSmall)
                         }
                         if (alreadyAdded) Text("已添加", color = Muted, style = MaterialTheme.typography.labelSmall)
                     }
-                    HorizontalDivider(color = Color(0xFFE9EDF4))
+                    HorizontalDivider(color = Color.White.copy(alpha = .16f))
                 }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("完成") } },
-    )
+                }
+                Text("支持城市名、区县或拼音搜索，例如 hangzhou、杭州", color = Muted, style = MaterialTheme.typography.labelSmall, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp))
+    }
 }
 
 @Composable
-private fun ForecastDialog(forecast: List<DailyForecast>, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("未来天气") },
-        text = {
-            if (forecast.isEmpty()) Text("暂无逐日预报数据")
-            else LazyColumn {
-                items(forecast.take(10)) { day -> ForecastRow(day) }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
-    )
-}
-
-@Composable
-private fun ForecastRow(day: DailyForecast, isToday: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun ForecastRow(day: DailyForecast, isToday: Boolean, useFahrenheit: Boolean, minimum: Int?, maximum: Int?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(if (isToday) "今天" else day.date.take(10).takeLast(5), modifier = Modifier.weight(1f), color = if (isToday) Color(0xFFFFE08A) else Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
         Text(weatherMark(day.condition), modifier = Modifier.width(34.dp), color = Color.White, style = MaterialTheme.typography.titleMedium)
-        Text(day.lowC?.let { "$it°" } ?: "--", modifier = Modifier.width(34.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
-        Box(Modifier.weight(1f).height(6.dp).background(Color.White.copy(alpha = .16f), CircleShape)) {
-            Box(Modifier.fillMaxWidth(.68f).height(6.dp).background(Brush.horizontalGradient(listOf(Color(0xFF8FE0FF), Color(0xFFFFE08A)), startX = 0f, endX = 300f), CircleShape))
+        Text(displayTemperature(day.lowC, useFahrenheit), modifier = Modifier.width(48.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
+        BoxWithConstraints(Modifier.weight(1f).height(6.dp).background(Color.White.copy(alpha = .16f), CircleShape)) {
+            if (minimum != null && maximum != null && day.lowC != null && day.highC != null && maximum >= minimum) {
+                val span = (maximum - minimum).coerceAtLeast(1).toFloat()
+                val start = ((day.lowC - minimum) / span).coerceIn(0f, .97f)
+                val end = ((day.highC - minimum) / span).coerceIn(start + .03f, 1f)
+                Box(Modifier.offset(x = maxWidth * start).width(maxWidth * (end - start)).height(6.dp)
+                    .background(Brush.horizontalGradient(listOf(Color(0xFF8FE0FF), Color(0xFFFFE08A))), CircleShape))
+            }
         }
-        Text(day.highC?.let { "$it°" } ?: "--", modifier = Modifier.width(34.dp), color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        Text(displayTemperature(day.highC, useFahrenheit), modifier = Modifier.width(48.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -538,11 +664,13 @@ private fun weatherMark(condition: String?): String = when {
 }
 
 @Composable
-private fun WeatherDetails(snapshot: WeatherSnapshot) {
+private fun WeatherDetails(snapshot: WeatherSnapshot, useFahrenheit: Boolean) {
     GlassCard {
         SectionTitle("☷  当前详情", "实时观测 · ${snapshot.condition}")
         Spacer(Modifier.height(10.dp))
         listOf(
+            "体感温度" to displayTemperature(snapshot.feelsLikeC, useFahrenheit),
+            "风向" to (snapshot.windDirection?.takeIf { it.isNotBlank() } ?: "--"),
             "湿度" to (snapshot.humidity?.let { "$it%" } ?: "--"),
             "风速" to (snapshot.windSpeed?.let { "${it.toInt()} km/h" } ?: "--"),
             "紫外线" to (snapshot.uvIndex?.toString() ?: "--"),
@@ -562,11 +690,23 @@ private fun WeatherDetails(snapshot: WeatherSnapshot) {
 }
 
 @Composable
-private fun AboutPage(onWeather: () -> Unit, onCities: () -> Unit) {
-    Column(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFF164FC4), Color(0xFF2B74E2), Color(0xFF74B3FB))))) {
+private fun AboutPage(
+    onWeather: () -> Unit,
+    onCities: () -> Unit,
+    useFahrenheit: Boolean,
+    onUnitChanged: (Boolean) -> Unit,
+    nightMode: Boolean,
+    onNightModeChanged: (Boolean) -> Unit,
+    autoRefresh: Boolean,
+    onAutoRefreshChanged: (Boolean) -> Unit,
+    onClearData: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("☀", color = Color(0xFFFFD36B), style = MaterialTheme.typography.displayMedium)
-            Text("云境天气", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Box(Modifier.size(78.dp).background(Brush.linearGradient(listOf(Color(0xFF74CBFF), Color(0xFF2F7BF0), Color(0xFF1E4FD0))), RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) {
+                Text("☀", color = Color(0xFFFFD36B), style = MaterialTheme.typography.displayMedium)
+            }
+            Text("云境天气", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp))
             Text("简洁、克制的天气体验 · Android", color = Muted, style = MaterialTheme.typography.labelMedium)
             Spacer(Modifier.height(18.dp))
             GlassCard {
@@ -580,7 +720,117 @@ private fun AboutPage(onWeather: () -> Unit, onCities: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text("MSN 天气（Microsoft）\n实时天气、逐小时与 10 日预报、空气质量和生活指数。\n\nMSN 地点联想 AutoSuggest\n支持城市、区县与拼音搜索。", color = Color.White, style = MaterialTheme.typography.bodyMedium)
             }
+            Spacer(Modifier.height(12.dp))
+            GlassCard {
+                SectionTitle("☷  偏好设置", "Settings")
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("温度单位", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("同时影响天气和预报温度", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(Modifier.background(Color(0x55203058), CircleShape).padding(3.dp)) {
+                        listOf(false to "°C", true to "°F").forEach { (fahrenheit, label) ->
+                            TextButton(
+                                onClick = { onUnitChanged(fahrenheit) },
+                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = if (useFahrenheit == fahrenheit) Color(0xFF16418F) else Color.White),
+                                modifier = Modifier.background(if (useFahrenheit == fahrenheit) Color.White else Color.Transparent, CircleShape),
+                            ) { Text(label, fontWeight = FontWeight.SemiBold) }
+                        }
+                    }
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = .14f), modifier = Modifier.padding(vertical = 10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("夜间模式", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("所有页面使用深色背景", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Switch(checked = nightMode, onCheckedChange = onNightModeChanged, modifier = Modifier.semantics { contentDescription = "夜间模式" })
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = .14f), modifier = Modifier.padding(vertical = 10.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("自动刷新", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("每 30 分钟更新一次天气", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Switch(checked = autoRefresh, onCheckedChange = onAutoRefreshChanged, modifier = Modifier.semantics { contentDescription = "自动刷新" })
+                }
+                HorizontalDivider(color = Color.White.copy(alpha = .14f), modifier = Modifier.padding(vertical = 10.dp))
+                Row(Modifier.fillMaxWidth().clickable(onClick = onClearData).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("清除本地城市数据", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text("移除已添加城市并恢复默认城市", color = Muted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, tint = Color.White)
+                }
+            }
         }
         BottomNavigation(page = AppPage.ABOUT, onWeather = onWeather, onCities = onCities, onAbout = {})
+    }
+}
+
+private fun displayTemperature(celsius: Int?, useFahrenheit: Boolean): String = when {
+    celsius == null -> "--"
+    useFahrenheit -> "${(celsius * 9.0 / 5.0 + 32).roundToInt()}°F"
+    else -> "$celsius°"
+}
+
+@Composable
+private fun DailyDetailDialog(day: DailyForecast, useFahrenheit: Boolean, background: Color, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = background,
+        titleContentColor = Color.White,
+        textContentColor = Color.White,
+        title = { Text("${day.date.take(10)} 天气详情", color = Color.White) },
+        text = {
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(weatherMark(day.condition), style = MaterialTheme.typography.displaySmall, color = Color.White)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(day.condition, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                listOf(
+                    "最高温度" to displayTemperature(day.highC, useFahrenheit),
+                    "最低温度" to displayTemperature(day.lowC, useFahrenheit),
+                    "降水量" to (day.rainAmount?.let { "$it mm" } ?: "--"),
+                    "最大风速" to (day.windSpeed?.let { "${it.roundToInt()} km/h" } ?: "--"),
+                    "相对湿度" to (day.humidity?.let { "$it%" } ?: "--"),
+                    "紫外线" to (day.uvIndex?.toString() ?: "--"),
+                    "能见度" to (day.visibilityKm?.let { "$it km" } ?: "--"),
+                ).chunked(2).forEach { metrics ->
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for ((label, value) in metrics) {
+                            DailyMetric(label, value, Modifier.weight(1f))
+                        }
+                        if (metrics.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+                DayPartCard("白天", day.condition, day.daySummary, day.precipitation)
+                Spacer(Modifier.height(8.dp))
+                DayPartCard("夜间", day.nightCondition, day.nightSummary, day.nightPrecipitation)
+                Text("预报数据来自 MSN 天气", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 12.dp))
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+    )
+}
+
+@Composable
+private fun DailyMetric(label: String, value: String, modifier: Modifier) {
+    Column(modifier.background(Color.White.copy(alpha = .12f), RoundedCornerShape(14.dp)).padding(9.dp)) {
+        Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
+        Text(value, color = Color.White, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun DayPartCard(label: String, condition: String?, summary: String?, precipitation: Int?) {
+    Column(Modifier.fillMaxWidth().background(Color.White.copy(alpha = .12f), RoundedCornerShape(14.dp)).padding(12.dp)) {
+        val rain = precipitation?.let { "$it%" } ?: "--"
+        SectionTitle(label, "降水 $rain")
+        Text(condition ?: "暂无预报", style = MaterialTheme.typography.bodyMedium, color = Color.White)
+        if (!summary.isNullOrBlank()) Text(summary, style = MaterialTheme.typography.bodySmall, color = Muted)
     }
 }
