@@ -3,6 +3,9 @@ package cn.cloudscape.weather
 import android.os.Bundle
 import android.content.Context
 import android.widget.Toast
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
@@ -68,10 +71,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -147,13 +148,6 @@ private fun scheduleBackgroundRefresh(context: Context, enabled: Boolean) {
 
 private enum class AppPage { WEATHER, CITIES, ABOUT }
 
-private enum class WeatherIconSet(val title: String) {
-    METEOCONS("Meteocons"),
-    MAKIN_THINGS("Makin-Things Weather Icons"),
-    ERIK_FLOWERS("Weather Icons by Erik Flowers"),
-    AMCHARTS("amCharts Weather Icons"),
-}
-
 @Composable
 private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
     var page by remember { mutableStateOf(AppPage.WEATHER) }
@@ -181,13 +175,6 @@ private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
     var useFahrenheit by remember { mutableStateOf(preferences.getBoolean("fahrenheit", false)) }
     var nightMode by remember { mutableStateOf(preferences.getBoolean("night", false)) }
     var autoRefresh by remember { mutableStateOf(preferences.getBoolean("auto_refresh", true)) }
-    var iconSet by remember {
-        mutableStateOf(
-            preferences.getString("weather_icon_set", WeatherIconSet.METEOCONS.name)
-                ?.let { stored -> WeatherIconSet.entries.firstOrNull { it.name == stored } }
-                ?: WeatherIconSet.METEOCONS,
-        )
-    }
     val background = if (nightMode) NightBackground else SkyBackground
     val dialogColor = if (nightMode) Color(0xFF162951) else Color(0xFF173B7B)
 
@@ -217,7 +204,6 @@ private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
                     hourlyForecast = cachedForecast.second,
                     selectedHourIndex = selectedHourIndex,
                     useFahrenheit = useFahrenheit,
-                    iconSet = iconSet,
                     isRefreshing = refreshing,
                     onRefresh = {
                         val city = cities.firstOrNull { it.cityId == selectedCityId } ?: return@WeatherPage
@@ -248,7 +234,6 @@ private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
                     snapshots = snapshotsByCity,
                     selectedCityId = selectedCityId,
                     useFahrenheit = useFahrenheit,
-                    iconSet = iconSet,
                     onSearch = { showSearch = true },
                     onBack = { page = AppPage.WEATHER },
                     onAbout = { page = AppPage.ABOUT },
@@ -270,11 +255,6 @@ private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
                     },
                     onClearData = { confirmReset = true },
                     autoRefresh = autoRefresh,
-                    iconSet = iconSet,
-                    onIconSetChanged = {
-                        iconSet = it
-                        preferences.edit().putString("weather_icon_set", it.name).apply()
-                    },
                     onAutoRefreshChanged = { enabled ->
                         autoRefresh = enabled
                         preferences.edit().putBoolean("auto_refresh", enabled).apply()
@@ -302,14 +282,13 @@ private fun WeatherApp(repository: WeatherRepository, cities: List<SavedCity>) {
                         useFahrenheit = false
                         nightMode = false
                         autoRefresh = true
-                        iconSet = WeatherIconSet.METEOCONS
                         page = AppPage.WEATHER
                     }
                 }) { Text("恢复默认") }
             },
         )
     }
-    selectedDay?.let { day -> DailyDetailDialog(day, useFahrenheit, iconSet, dialogColor, onDismiss = { selectedDay = null }) }
+    selectedDay?.let { day -> DailyDetailDialog(day, useFahrenheit, dialogColor, onDismiss = { selectedDay = null }) }
 }
 
 @Composable
@@ -320,7 +299,6 @@ private fun WeatherPage(
     hourlyForecast: List<HourlyForecast>,
     selectedHourIndex: Int,
     useFahrenheit: Boolean,
-    iconSet: WeatherIconSet,
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     onCities: () -> Unit,
@@ -349,7 +327,7 @@ private fun WeatherPage(
         }
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-            HeroCard(snapshot, useFahrenheit, iconSet)
+            HeroCard(snapshot, useFahrenheit)
             Spacer(Modifier.height(14.dp))
             GlassCard {
                 SectionTitle("◷  逐小时预报", "未来 24 小时 · 左右滑动")
@@ -357,7 +335,7 @@ private fun WeatherPage(
                 if (hourlyForecast.isEmpty()) Text("暂无逐小时预报", color = Muted)
                 else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     hourlyForecast.take(24).forEachIndexed { index, hour ->
-                        HourlyForecastCard(hour, index == selectedHourIndex, useFahrenheit, iconSet) { onHourSelected(index) }
+                        HourlyForecastCard(hour, index == selectedHourIndex, useFahrenheit) { onHourSelected(index) }
                     }
                 }
                 hourlyForecast.getOrNull(selectedHourIndex)?.let { hour ->
@@ -377,12 +355,12 @@ private fun WeatherPage(
                     val minimum = days.mapNotNull { it.lowC }.minOrNull()
                     val maximum = days.mapNotNull { it.highC }.maxOrNull()
                     days.forEachIndexed { index, day ->
-                        ForecastRow(day, index == 0, useFahrenheit, iconSet, minimum, maximum) { onDaySelected(day) }
+                        ForecastRow(day, index == 0, useFahrenheit, minimum, maximum) { onDaySelected(day) }
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
-            snapshot?.let { WeatherDetails(it, useFahrenheit, iconSet) }
+            snapshot?.let { WeatherDetails(it, useFahrenheit) }
             Spacer(Modifier.height(12.dp))
             GlassCard {
                 SectionTitle("♥  生活指数", "今日建议")
@@ -418,13 +396,13 @@ private fun WeatherPage(
 }
 
 @Composable
-private fun HourlyForecastCard(hour: HourlyForecast, selected: Boolean, useFahrenheit: Boolean, iconSet: WeatherIconSet, onSelect: () -> Unit) {
+private fun HourlyForecastCard(hour: HourlyForecast, selected: Boolean, useFahrenheit: Boolean, onSelect: () -> Unit) {
     Column(
             modifier = Modifier.width(62.dp).background(if (selected) Color.White.copy(alpha = .20f) else Color.White.copy(alpha = .10f), RoundedCornerShape(18.dp)).clickable(onClick = onSelect).padding(horizontal = 7.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(hour.time.substringAfter('T', hour.time).take(5).ifBlank { "--:--" }, color = Muted, style = MaterialTheme.typography.labelSmall)
-        WeatherConditionIcon(hour.condition, iconSet, Modifier.padding(vertical = 3.dp).size(38.dp))
+        WeatherConditionIcon(hour.condition, Modifier.padding(vertical = 3.dp).size(38.dp), isNight = hour.time.substringAfter('T', hour.time).take(2).toIntOrNull()?.let { it < 6 || it >= 18 } ?: false)
         Text(displayTemperature(hour.temperatureC, useFahrenheit), color = Ink, fontWeight = FontWeight.SemiBold)
         Text(hour.condition.take(5), color = Muted, style = MaterialTheme.typography.labelSmall)
         hour.precipitation?.let { Text("降水 $it%", color = Color(0xFFA5DCFF), style = MaterialTheme.typography.labelSmall) }
@@ -432,7 +410,7 @@ private fun HourlyForecastCard(hour: HourlyForecast, selected: Boolean, useFahre
 }
 
 @Composable
-private fun HeroCard(snapshot: WeatherSnapshot?, useFahrenheit: Boolean, iconSet: WeatherIconSet) {
+private fun HeroCard(snapshot: WeatherSnapshot?, useFahrenheit: Boolean) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(30.dp),
@@ -442,7 +420,7 @@ private fun HeroCard(snapshot: WeatherSnapshot?, useFahrenheit: Boolean, iconSet
             Text("实况 · ${snapshot?.updatedAt ?: "正在获取天气"}", color = Muted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.background(Color.White.copy(alpha = .13f), CircleShape).padding(horizontal = 12.dp, vertical = 6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(displayTemperature(snapshot?.temperatureC, useFahrenheit), color = Color.White, style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Light)
-                WeatherConditionIcon(snapshot?.condition, iconSet, Modifier.size(104.dp))
+                WeatherConditionIcon(snapshot?.condition, Modifier.size(104.dp), isNight = snapshot?.updatedAt?.substringAfter(' ')?.take(2)?.toIntOrNull()?.let { it < 6 || it >= 18 } ?: false)
             }
             Text(snapshot?.condition ?: "正在获取天气", color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             Text(
@@ -468,7 +446,6 @@ private fun CitiesPage(
     snapshots: Map<String, WeatherSnapshot>,
     selectedCityId: String,
     useFahrenheit: Boolean,
-    iconSet: WeatherIconSet,
     onSearch: () -> Unit,
     onBack: () -> Unit,
     onAbout: () -> Unit,
@@ -490,7 +467,7 @@ private fun CitiesPage(
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 cities.forEach { city ->
-                        CityCard(city, snapshots[city.cityId], city.cityId == selectedCityId, editing, useFahrenheit, iconSet, onSelect = { onSelect(city) }, onDelete = {
+                        CityCard(city, snapshots[city.cityId], city.cityId == selectedCityId, editing, useFahrenheit, onSelect = { onSelect(city) }, onDelete = {
                         if (!city.isPinned) scope.launch { repository.removeCity(city.cityId) }
                     })
                 }
@@ -507,7 +484,7 @@ private fun CitiesPage(
 }
 
 @Composable
-private fun CityCard(city: SavedCity, snapshot: WeatherSnapshot?, selected: Boolean, editing: Boolean, useFahrenheit: Boolean, iconSet: WeatherIconSet, onSelect: () -> Unit, onDelete: () -> Unit) {
+private fun CityCard(city: SavedCity, snapshot: WeatherSnapshot?, selected: Boolean, editing: Boolean, useFahrenheit: Boolean, onSelect: () -> Unit, onDelete: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(enabled = !editing, onClick = onSelect),
         shape = RoundedCornerShape(22.dp),
@@ -525,7 +502,7 @@ private fun CityCard(city: SavedCity, snapshot: WeatherSnapshot?, selected: Bool
                 if (snapshot != null) Text("最高 ${displayTemperature(snapshot.highC, useFahrenheit)} / 最低 ${displayTemperature(snapshot.lowC, useFahrenheit)}", color = Muted, style = MaterialTheme.typography.labelSmall)
             }
             Text(displayTemperature(snapshot?.temperatureC, useFahrenheit), color = Color.White, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 4.dp))
-            if (snapshot != null) WeatherConditionIcon(snapshot.condition, iconSet, Modifier.padding(horizontal = 8.dp).size(40.dp))
+            if (snapshot != null) WeatherConditionIcon(snapshot.condition, Modifier.padding(horizontal = 8.dp).size(40.dp), isNight = snapshot.updatedAt.substringAfter(' ').take(2).toIntOrNull()?.let { it < 6 || it >= 18 } ?: false)
             if (city.isPinned) Text("定位", color = Color(0xFF9AF2C0), style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(end = 8.dp))
             else if (editing) IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除${city.cityName}", tint = Color(0xFFFF9A9A)) }
         }
@@ -635,10 +612,10 @@ private fun CitySearchPage(
 }
 
 @Composable
-private fun ForecastRow(day: DailyForecast, isToday: Boolean, useFahrenheit: Boolean, iconSet: WeatherIconSet, minimum: Int?, maximum: Int?, onClick: () -> Unit) {
+private fun ForecastRow(day: DailyForecast, isToday: Boolean, useFahrenheit: Boolean, minimum: Int?, maximum: Int?, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(if (isToday) "今天" else day.date.take(10).takeLast(5), modifier = Modifier.weight(1f), color = if (isToday) Color(0xFFFFE08A) else Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-        WeatherConditionIcon(day.condition, iconSet, Modifier.width(34.dp).height(34.dp))
+        WeatherConditionIcon(day.condition, Modifier.width(34.dp).height(34.dp))
         Text(displayTemperature(day.lowC, useFahrenheit), modifier = Modifier.width(48.dp), color = Muted, style = MaterialTheme.typography.labelMedium)
         BoxWithConstraints(Modifier.weight(1f).height(6.dp).background(Color.White.copy(alpha = .16f), CircleShape)) {
             if (minimum != null && maximum != null && day.lowC != null && day.highC != null && maximum >= minimum) {
@@ -682,70 +659,79 @@ private fun GlassCard(content: @Composable () -> Unit) {
     }
 }
 
-private fun weatherMark(condition: String?): String = when {
-    condition.isNullOrBlank() -> "☀"
-    condition.contains("雨") -> "☂"
-    condition.contains("雪") -> "❄"
-    condition.contains("阴") || condition.contains("云") -> "☁"
-    condition.contains("雾") || condition.contains("霾") -> "≋"
-    else -> "☀"
-}
-
-private fun weatherIconResource(condition: String?, iconSet: WeatherIconSet): Int {
-    val isRain = condition?.let { it.contains("雨") || it.contains("雷") } == true
-    val isSnow = condition?.contains("雪") == true
-    val isFog = condition?.let { it.contains("雾") || it.contains("霾") } == true
-    val isCloudy = condition?.let { it.contains("云") || it.contains("阴") } == true
-    val name = when {
-        isSnow -> "weather-snow"
-        isFog -> "weather-fog"
-        isRain -> "weather-rain"
-        isCloudy -> "weather-cloudy"
-        else -> "weather-clear"
-    }
-    return when (iconSet) {
-        WeatherIconSet.METEOCONS -> when (name) {
-            "weather-snow" -> R.drawable.weather_meteocons_snow
-            "weather-fog" -> R.drawable.weather_meteocons_fog
-            "weather-rain" -> R.drawable.weather_meteocons_rain
-            "weather-cloudy" -> R.drawable.weather_meteocons_cloudy
-            else -> R.drawable.weather_meteocons
-        }
-        WeatherIconSet.MAKIN_THINGS -> when (name) {
-            "weather-snow" -> R.drawable.weather_makin_snow
-            "weather-fog" -> R.drawable.weather_makin_fog
-            "weather-rain" -> R.drawable.weather_makin_rain
-            "weather-cloudy" -> R.drawable.weather_makin_cloudy
-            else -> R.drawable.weather_makin_things
-        }
-        WeatherIconSet.ERIK_FLOWERS -> when (name) {
-            "weather-snow" -> R.drawable.weather_erik_snow
-            "weather-fog" -> R.drawable.weather_erik_fog
-            "weather-rain" -> R.drawable.weather_erik_rain
-            "weather-cloudy" -> R.drawable.weather_erik_cloudy
-            else -> R.drawable.weather_erikflowers
-        }
-        WeatherIconSet.AMCHARTS -> when (name) {
-            "weather-snow" -> R.drawable.weather_amcharts_snow
-            "weather-fog" -> R.drawable.weather_amcharts_fog
-            "weather-rain" -> R.drawable.weather_amcharts_rain
-            "weather-cloudy" -> R.drawable.weather_amcharts_cloudy
-            else -> R.drawable.weather_amcharts
-        }
+private fun weatherIconResource(condition: String?, isNight: Boolean = false): String {
+    val text = condition.orEmpty()
+    val isThunder = text.contains("雷") || text.contains("雷暴")
+    val isSnow = text.contains("雪")
+    val isHail = text.contains("雹") || text.contains("冰粒")
+    val isRain = text.contains("雨") || text.contains("阵雨") || text.contains("毛毛雨")
+    val isFog = text.contains("雾") || text.contains("霾") || text.contains("烟")
+    val isWindy = text.contains("风")
+    val isPartlyCloudy = text.contains("晴") && text.contains("云")
+    val isMostlyCloudy = text.contains("多云") || text.contains("阴")
+    return when {
+        isThunder -> "msn_thunderstorms"
+        isHail -> if (isNight) "msn_hail_night" else "msn_hail_day"
+        isSnow && isRain -> "msn_rain_snow"
+        isSnow && isWindy -> "msn_blowing_snow"
+        isSnow && text.contains("阵") -> if (isNight) "msn_snow_showers_night" else "msn_snow_showers_day"
+        isSnow && (text.contains("大") || text.contains("暴")) -> "msn_heavy_snow"
+        isSnow && (text.contains("小") || text.contains("轻")) -> "msn_light_snow"
+        isSnow -> "msn_snow"
+        isRain && isFog -> "msn_freezing_rain"
+        isRain && isWindy -> "msn_heavy_drizzle"
+        isRain && text.contains("阵") -> if (isNight) "msn_rain_showers_night" else "msn_rain_showers_day"
+        isRain && (text.contains("大") || text.contains("暴")) -> "msn_moderate_rain"
+        isRain && text.contains("小") -> "msn_light_rain"
+        isRain -> "msn_moderate_rain"
+        isFog -> "msn_fog"
+        isWindy -> "msn_windy"
+        isPartlyCloudy -> if (isNight) "msn_partly_cloudy_night" else "msn_partly_cloudy_day"
+        isMostlyCloudy -> if (isNight) "msn_mostly_cloudy_night" else "msn_mostly_cloudy_day"
+        text.contains("晴") && isNight -> "msn_clear_night"
+        text.contains("晴") -> "msn_sunny"
+        else -> if (isNight) "msn_mostly_clear_night" else "msn_cloudy"
     }
 }
 
 @Composable
-private fun WeatherConditionIcon(condition: String?, iconSet: WeatherIconSet, modifier: Modifier = Modifier) {
-    val icon: ImageVector = ImageVector.vectorResource(weatherIconResource(condition, iconSet))
-    Image(painter = rememberVectorPainter(icon), contentDescription = condition ?: "天气", modifier = modifier)
+private fun WeatherConditionIcon(condition: String?, modifier: Modifier = Modifier, isNight: Boolean = false) {
+    val iconName = weatherIconResource(condition, isNight)
+    AndroidView(
+        modifier = modifier,
+        factory = { viewContext ->
+            WebView(viewContext).apply {
+                settings.javaScriptEnabled = false
+                settings.allowFileAccess = true
+                settings.allowContentAccess = false
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                webViewClient = WebViewClient()
+            }
+        },
+        update = { webView ->
+            webView.loadDataWithBaseURL(
+                "file:///android_asset/weather_icons/",
+                "<html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}body{box-sizing:border-box;padding:5%}svg{display:block;width:100%;height:100%;overflow:visible}</style></head><body>${assetsSvg(webView.context, iconName)}</body></html>",
+                "text/html",
+                "UTF-8",
+                null,
+            )
+        },
+        onRelease = WebView::destroy,
+    )
 }
 
+private fun assetsSvg(context: Context, iconName: String): String =
+    context.assets.open("weather_icons/$iconName.svg").bufferedReader().use { it.readText() }
+
 @Composable
-private fun WeatherDetails(snapshot: WeatherSnapshot, useFahrenheit: Boolean, iconSet: WeatherIconSet) {
+private fun WeatherDetails(snapshot: WeatherSnapshot, useFahrenheit: Boolean) {
     GlassCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            WeatherConditionIcon(snapshot.condition, iconSet, Modifier.size(28.dp))
+            WeatherConditionIcon(snapshot.condition, Modifier.size(28.dp), isNight = snapshot.updatedAt.substringAfter(' ').take(2).toIntOrNull()?.let { it < 6 || it >= 18 } ?: false)
             Text("当前详情", modifier = Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium, color = Ink, fontWeight = FontWeight.SemiBold)
             Text("实时观测", style = MaterialTheme.typography.labelSmall, color = Muted)
         }
@@ -776,8 +762,6 @@ private fun AboutPage(
     onWeather: () -> Unit,
     onCities: () -> Unit,
     useFahrenheit: Boolean,
-    iconSet: WeatherIconSet,
-    onIconSetChanged: (WeatherIconSet) -> Unit,
     onUnitChanged: (Boolean) -> Unit,
     nightMode: Boolean,
     onNightModeChanged: (Boolean) -> Unit,
@@ -807,27 +791,6 @@ private fun AboutPage(
             Spacer(Modifier.height(12.dp))
             GlassCard {
                 SectionTitle("☷  偏好设置", "Settings")
-                Text("天气图标", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-                Text("选择首页和预报使用的图标样式", color = Muted, style = MaterialTheme.typography.labelSmall)
-                Spacer(Modifier.height(8.dp))
-                WeatherIconSet.entries.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(bottom = 7.dp), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                        row.forEach { option ->
-                            val selected = option == iconSet
-                            TextButton(
-                                onClick = { onIconSetChanged(option) },
-                                modifier = Modifier.weight(1f).background(if (selected) Color.White.copy(alpha = .2f) else Color.White.copy(alpha = .07f), RoundedCornerShape(14.dp)),
-                                colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = Color.White),
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    WeatherConditionIcon("晴", option, Modifier.size(32.dp))
-                                    Text(if (selected) "✓ ${option.title}" else option.title, style = MaterialTheme.typography.labelSmall)
-                                }
-                            }
-                        }
-                    }
-                }
-                HorizontalDivider(color = Color.White.copy(alpha = .14f), modifier = Modifier.padding(vertical = 6.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("温度单位", color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -880,7 +843,7 @@ private fun displayTemperature(celsius: Int?, useFahrenheit: Boolean): String = 
 }
 
 @Composable
-private fun DailyDetailDialog(day: DailyForecast, useFahrenheit: Boolean, iconSet: WeatherIconSet, background: Color, onDismiss: () -> Unit) {
+private fun DailyDetailDialog(day: DailyForecast, useFahrenheit: Boolean, background: Color, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = background,
@@ -890,7 +853,7 @@ private fun DailyDetailDialog(day: DailyForecast, useFahrenheit: Boolean, iconSe
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    WeatherConditionIcon(day.condition, iconSet, Modifier.size(64.dp))
+                    WeatherConditionIcon(day.condition, Modifier.size(64.dp))
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(day.condition, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     }
