@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">云境天气</string>
+    <string name="widget_description">显示最近天气缓存的云境天气小组件</string>
+</resources>

@@ -1,0 +1,561 @@
+{
+  "page": "https://www.msn.cn/zh-cn/weather/forecast",
+  "total": 92,
+  "downloaded": 92,
+  "existing_or_other": 0,
+  "names_discovered_from_js": [],
+  "items": [
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/static/arrow-down-black.svg",
+      "file": "1/static/weather/Icons/static/arrow-down-black.svg",
+      "status": "downloaded",
+      "bytes": 554
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/static/arrow-up-black.svg",
+      "file": "1/static/weather/Icons/static/arrow-up-black.svg",
+      "status": "downloaded",
+      "bytes": 571
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/D200PartlySunnyV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/D200PartlySunnyV2.svg",
+      "status": "downloaded",
+      "bytes": 6362
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/D210LightRainShowersV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/D210LightRainShowersV2.svg",
+      "status": "downloaded",
+      "bytes": 4617
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/D240TstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/D240TstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 4366
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/D310LightRainShowersV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/D310LightRainShowersV2.svg",
+      "status": "downloaded",
+      "bytes": 4184
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/D340TstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/D340TstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 4428
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/HeavyDrizzle.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/HeavyDrizzle.svg",
+      "status": "downloaded",
+      "bytes": 4503
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/LightRainShowerDay.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/LightRainShowerDay.svg",
+      "status": "downloaded",
+      "bytes": 3639
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/LightRainShowerNight.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/LightRainShowerNight.svg",
+      "status": "downloaded",
+      "bytes": 5290
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/LightRainV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/LightRainV3.svg",
+      "status": "downloaded",
+      "bytes": 3639
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/MostlyClearNight.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/MostlyClearNight.svg",
+      "status": "downloaded",
+      "bytes": 6951
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/MostlyCloudyDay.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/MostlyCloudyDay.svg",
+      "status": "downloaded",
+      "bytes": 3497
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/MostlyCloudyNight.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/MostlyCloudyNight.svg",
+      "status": "downloaded",
+      "bytes": 3651
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/MostlySunnyDay.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/MostlySunnyDay.svg",
+      "status": "downloaded",
+      "bytes": 3857
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition/WindyV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition/WindyV2.svg",
+      "status": "downloaded",
+      "bytes": 2749
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/BlowingHailV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/BlowingHailV2.svg",
+      "status": "downloaded",
+      "bytes": 3754
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/BlowingSnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/BlowingSnowV2.svg",
+      "status": "downloaded",
+      "bytes": 8738
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/ClearNightV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/ClearNightV3.svg",
+      "status": "downloaded",
+      "bytes": 871
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/CloudyV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/CloudyV3.svg",
+      "status": "downloaded",
+      "bytes": 2913
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/D200PartlySunnyV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/D200PartlySunnyV2.svg",
+      "status": "downloaded",
+      "bytes": 6362
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/D210LightRainShowersV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/D210LightRainShowersV2.svg",
+      "status": "downloaded",
+      "bytes": 4617
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/D240TstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/D240TstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 4366
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/D310LightRainShowersV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/D310LightRainShowersV2.svg",
+      "status": "downloaded",
+      "bytes": 4184
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/D340TstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/D340TstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 4428
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/FogV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/FogV2.svg",
+      "status": "downloaded",
+      "bytes": 3601
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/FreezingRainV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/FreezingRainV2.svg",
+      "status": "downloaded",
+      "bytes": 6558
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/HailDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/HailDayV2.svg",
+      "status": "downloaded",
+      "bytes": 4264
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/HailNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/HailNightV2.svg",
+      "status": "downloaded",
+      "bytes": 4688
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/HazySmokeV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/HazySmokeV2.svg",
+      "status": "downloaded",
+      "bytes": 3792
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/HeavyDrizzle.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/HeavyDrizzle.svg",
+      "status": "downloaded",
+      "bytes": 4503
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/HeavySnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/HeavySnowV2.svg",
+      "status": "downloaded",
+      "bytes": 10734
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/IcePelletsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/IcePelletsV2.svg",
+      "status": "downloaded",
+      "bytes": 3908
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/LightRainShowerDay.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/LightRainShowerDay.svg",
+      "status": "downloaded",
+      "bytes": 4813
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/LightRainShowerNight.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/LightRainShowerNight.svg",
+      "status": "downloaded",
+      "bytes": 5290
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/LightRainV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/LightRainV3.svg",
+      "status": "downloaded",
+      "bytes": 3639
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/LightSnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/LightSnowV2.svg",
+      "status": "downloaded",
+      "bytes": 5457
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/ModerateRainV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/ModerateRainV2.svg",
+      "status": "downloaded",
+      "bytes": 5321
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/MostlyClearNight.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/MostlyClearNight.svg",
+      "status": "downloaded",
+      "bytes": 6951
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/MostlyCloudyDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/MostlyCloudyDayV2.svg",
+      "status": "downloaded",
+      "bytes": 3497
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/MostlyCloudyNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/MostlyCloudyNightV2.svg",
+      "status": "downloaded",
+      "bytes": 3651
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/MostlySunnyDay.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/MostlySunnyDay.svg",
+      "status": "downloaded",
+      "bytes": 3857
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/PartlyCloudyDayV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/PartlyCloudyDayV3.svg",
+      "status": "downloaded",
+      "bytes": 3322
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/PartlyCloudyNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/PartlyCloudyNightV2.svg",
+      "status": "downloaded",
+      "bytes": 6741
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/RainShowersDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/RainShowersDayV2.svg",
+      "status": "downloaded",
+      "bytes": 4813
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/RainShowersNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/RainShowersNightV2.svg",
+      "status": "downloaded",
+      "bytes": 5290
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/RainSnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/RainSnowV2.svg",
+      "status": "downloaded",
+      "bytes": 6271
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/Snow.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/Snow.svg",
+      "status": "downloaded",
+      "bytes": 8039
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/SnowShowersDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/SnowShowersDayV2.svg",
+      "status": "downloaded",
+      "bytes": 8388
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/SnowShowersNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/SnowShowersNightV2.svg",
+      "status": "downloaded",
+      "bytes": 8964
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/SunnyDayV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/SunnyDayV3.svg",
+      "status": "downloaded",
+      "bytes": 460
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/Thunderstorms.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/Thunderstorms.svg",
+      "status": "downloaded",
+      "bytes": 3968
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/ThunderstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/ThunderstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 7336
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Condition_Card/WindyV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Condition_Card/WindyV2.svg",
+      "status": "downloaded",
+      "bytes": 3043
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v10/Teaser/WindyV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v10/Teaser/WindyV2.svg",
+      "status": "downloaded",
+      "bytes": 2749
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/BlowingHailV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/BlowingHailV2.svg",
+      "status": "downloaded",
+      "bytes": 3754
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/BlowingSnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/BlowingSnowV2.svg",
+      "status": "downloaded",
+      "bytes": 8738
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/ClearNightV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/ClearNightV3.svg",
+      "status": "downloaded",
+      "bytes": 871
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/CloudyV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/CloudyV3.svg",
+      "status": "downloaded",
+      "bytes": 2913
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/D200PartlySunnyV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/D200PartlySunnyV2.svg",
+      "status": "downloaded",
+      "bytes": 6362
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/D210LightRainShowersV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/D210LightRainShowersV2.svg",
+      "status": "downloaded",
+      "bytes": 4617
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/D240TstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/D240TstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 4366
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/D310LightRainShowersV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/D310LightRainShowersV2.svg",
+      "status": "downloaded",
+      "bytes": 4184
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/D340TstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/D340TstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 4428
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/FogV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/FogV2.svg",
+      "status": "downloaded",
+      "bytes": 3601
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/FreezingRainV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/FreezingRainV2.svg",
+      "status": "downloaded",
+      "bytes": 6558
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/HailDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/HailDayV2.svg",
+      "status": "downloaded",
+      "bytes": 4264
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/HailNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/HailNightV2.svg",
+      "status": "downloaded",
+      "bytes": 4688
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/HazySmokeV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/HazySmokeV2.svg",
+      "status": "downloaded",
+      "bytes": 3792
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/HeavyDrizzle.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/HeavyDrizzle.svg",
+      "status": "downloaded",
+      "bytes": 4503
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/HeavySnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/HeavySnowV2.svg",
+      "status": "downloaded",
+      "bytes": 10734
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/IcePelletsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/IcePelletsV2.svg",
+      "status": "downloaded",
+      "bytes": 3908
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/LightRainShowerDay.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/LightRainShowerDay.svg",
+      "status": "downloaded",
+      "bytes": 4813
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/LightRainShowerNight.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/LightRainShowerNight.svg",
+      "status": "downloaded",
+      "bytes": 5290
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/LightRainV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/LightRainV3.svg",
+      "status": "downloaded",
+      "bytes": 3639
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/LightSnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/LightSnowV2.svg",
+      "status": "downloaded",
+      "bytes": 5457
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/ModerateRainV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/ModerateRainV2.svg",
+      "status": "downloaded",
+      "bytes": 5321
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/MostlyClearNight.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/MostlyClearNight.svg",
+      "status": "downloaded",
+      "bytes": 6951
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/MostlyCloudyDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/MostlyCloudyDayV2.svg",
+      "status": "downloaded",
+      "bytes": 3497
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/MostlyCloudyNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/MostlyCloudyNightV2.svg",
+      "status": "downloaded",
+      "bytes": 3651
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/MostlySunnyDay.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/MostlySunnyDay.svg",
+      "status": "downloaded",
+      "bytes": 3857
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/PartlyCloudyDayV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/PartlyCloudyDayV3.svg",
+      "status": "downloaded",
+      "bytes": 3322
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/PartlyCloudyNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/PartlyCloudyNightV2.svg",
+      "status": "downloaded",
+      "bytes": 6741
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/RainShowersDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/RainShowersDayV2.svg",
+      "status": "downloaded",
+      "bytes": 4813
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/RainShowersNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/RainShowersNightV2.svg",
+      "status": "downloaded",
+      "bytes": 5290
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/RainSnowV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/RainSnowV2.svg",
+      "status": "downloaded",
+      "bytes": 6271
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/Snow.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/Snow.svg",
+      "status": "downloaded",
+      "bytes": 8039
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/SnowShowersDayV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/SnowShowersDayV2.svg",
+      "status": "downloaded",
+      "bytes": 8388
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/SnowShowersNightV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/SnowShowersNightV2.svg",
+      "status": "downloaded",
+      "bytes": 8964
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/SunnyDayV3.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/SunnyDayV3.svg",
+      "status": "downloaded",
+      "bytes": 460
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/ThunderstormsV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/ThunderstormsV2.svg",
+      "status": "downloaded",
+      "bytes": 7336
+    },
+    {
+      "url": "https://assets.msn.cn/weathermapdata/1/static/weather/Icons/taskbar_v9/Condition_Card/WindyV2.svg",
+      "file": "1/static/weather/Icons/taskbar_v9/Condition_Card/WindyV2.svg",
+      "status": "downloaded",
+      "bytes": 3043
+    }
+  ]
+}
