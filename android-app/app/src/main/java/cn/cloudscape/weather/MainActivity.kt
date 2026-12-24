@@ -12,6 +12,17 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material.icons.filled.Air
+import androidx.compose.material.icons.filled.Compress
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.Umbrella
+import androidx.compose.material.icons.filled.Masks
+import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -368,7 +379,7 @@ private fun WeatherPage(
                 val rain = dailyForecast.firstOrNull()?.precipitation
                 val uv = snapshot?.uvIndex
                 listOf(
-                    "穿衣" to (snapshot?.let {
+                    Triple("穿衣", Icons.Filled.Checkroom, snapshot?.let {
                         when (it.feelsLikeC ?: it.temperatureC) {
                             in Int.MIN_VALUE..9 -> "偏冷 · 注意保暖"
                             in 10..19 -> "偏凉 · 建议带外套"
@@ -376,15 +387,20 @@ private fun WeatherPage(
                             else -> "炎热 · 建议穿透气衣物"
                         }
                     } ?: "暂无体感数据"),
-                    "雨伞" to (rain?.let { if (it >= 40) "降水 $it% · 建议带伞" else "降水 $it%" } ?: "暂无降水数据"),
-                    "空气质量" to (snapshot?.airQualityIndex?.let { "$it AQI" } ?: "暂无空气质量数据"),
-                    "紫外线" to (uv?.let { if (it >= 3) "指数 $it · 注意防晒" else "指数 $it" } ?: "暂无紫外线数据"),
+                    Triple("雨伞", Icons.Filled.Umbrella, rain?.let { if (it >= 40) "降水 $it% · 建议带伞" else "降水 $it%" } ?: "暂无降水数据"),
+                    Triple("空气质量", Icons.Filled.Masks, snapshot?.airQualityIndex?.let { "$it AQI" } ?: "暂无空气质量数据"),
+                    Triple("紫外线", Icons.Filled.WbSunny, uv?.let { if (it >= 3) "指数 $it · 注意防晒" else "指数 $it" } ?: "暂无紫外线数据"),
                 ).chunked(2).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                        row.forEach { (label, value) -> Column(Modifier.weight(1f).background(Color.White.copy(alpha = .09f), RoundedCornerShape(16.dp)).padding(11.dp)) {
-                            Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
-                            Text(value, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                        } }
+                        row.forEach { (label, icon, value) ->
+                            Column(Modifier.weight(1f).background(Color.White.copy(alpha = .09f), RoundedCornerShape(16.dp)).padding(11.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    Icon(icon, contentDescription = null, tint = Color(0xFFA5DCFF), modifier = Modifier.size(15.dp))
+                                    Text(label, color = Muted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text(value, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }
@@ -405,7 +421,17 @@ private fun HourlyForecastCard(hour: HourlyForecast, selected: Boolean, useFahre
         WeatherConditionIcon(hour.condition, Modifier.padding(vertical = 3.dp).size(38.dp), isNight = hour.time.substringAfter('T', hour.time).take(2).toIntOrNull()?.let { it < 6 || it >= 18 } ?: false)
         Text(displayTemperature(hour.temperatureC, useFahrenheit), color = Ink, fontWeight = FontWeight.SemiBold)
         Text(hour.condition.take(5), color = Muted, style = MaterialTheme.typography.labelSmall)
-        hour.precipitation?.let { Text("降水 $it%", color = Color(0xFFA5DCFF), style = MaterialTheme.typography.labelSmall) }
+        hour.precipitation?.let { precipitation ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Icon(
+                    imageVector = Icons.Filled.WaterDrop,
+                    contentDescription = "降水概率",
+                    tint = Color(0xFFA5DCFF),
+                    modifier = Modifier.size(12.dp),
+                )
+                Text("$precipitation%", color = Color(0xFFA5DCFF), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            }
+        }
     }
 }
 
@@ -737,23 +763,33 @@ private fun WeatherDetails(snapshot: WeatherSnapshot, useFahrenheit: Boolean) {
         }
         Spacer(Modifier.height(10.dp))
         listOf(
-            "体感温度" to displayTemperature(snapshot.feelsLikeC, useFahrenheit),
-            "风向" to (snapshot.windDirection?.takeIf { it.isNotBlank() } ?: "--"),
-            "湿度" to (snapshot.humidity?.let { "$it%" } ?: "--"),
-            "风速" to (snapshot.windSpeed?.let { "${it.toInt()} km/h" } ?: "--"),
-            "紫外线" to (snapshot.uvIndex?.toString() ?: "--"),
-            "能见度" to (snapshot.visibilityKm?.let { "$it km" } ?: "--"),
-            "气压" to (snapshot.pressureHpa?.let { "${it.toInt()} hPa" } ?: "--"),
-            "云量" to (snapshot.cloudCover?.let { "$it%" } ?: "--"),
+            Triple("体感温度", Icons.Filled.Thermostat, displayTemperature(snapshot.feelsLikeC, useFahrenheit)),
+            Triple("风向", Icons.Filled.Navigation, snapshot.windDirection?.takeIf { it.isNotBlank() } ?: "--"),
+            Triple("湿度", Icons.Filled.WaterDrop, snapshot.humidity?.let { "$it%" } ?: "--"),
+            Triple("风速", Icons.Filled.Air, snapshot.windSpeed?.let { "${it.toInt()} km/h" } ?: "--"),
+            Triple("紫外线", Icons.Filled.WbSunny, snapshot.uvIndex?.toString() ?: "--"),
+            Triple("能见度", Icons.Filled.Visibility, snapshot.visibilityKm?.let { "$it km" } ?: "--"),
+            Triple("气压", Icons.Filled.Compress, snapshot.pressureHpa?.let { "${it.toInt()} hPa" } ?: "--"),
+            Triple("云量", Icons.Filled.Cloud, snapshot.cloudCover?.let { "$it%" } ?: "--"),
         ).chunked(2).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 9.dp)) {
-                row.forEach { (label, value) -> Column(Modifier.weight(1f).background(Color.White.copy(alpha = .08f), RoundedCornerShape(20.dp)).padding(13.dp)) {
-                    Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
-                    Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                } }
+                row.forEach { (label, icon, value) ->
+                    Column(Modifier.weight(1f).background(Color.White.copy(alpha = .08f), RoundedCornerShape(20.dp)).padding(13.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Icon(icon, contentDescription = null, tint = Color(0xFFA5DCFF), modifier = Modifier.size(16.dp))
+                            Text(label, color = Muted, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Text(value, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
         }
-        snapshot.airQualityIndex?.let { Text("空气质量  $it AQI   ${snapshot.primaryPollutant.orEmpty()}", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+        snapshot.airQualityIndex?.let {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Filled.Masks, contentDescription = null, tint = Color(0xFFA5DCFF), modifier = Modifier.size(16.dp))
+                Text("空气质量  $it AQI   ${snapshot.primaryPollutant.orEmpty()}", color = Color.White, style = MaterialTheme.typography.labelMedium)
+            }
+        }
     }
 }
 
