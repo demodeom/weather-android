@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b132b">
+  <meta name="description" content="云境天气是一款 Android 天气应用，提供 24 小时预报、10 日趋势与 12 项天气图表。">
+  <title>云境天气 · 抬头之前，先看看天</title>
+  <link rel="icon" href="assets/logo.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="shell header">
+    <a class="brand" href="./" aria-label="云境天气首页"><img src="assets/logo.png" width="38" height="38" alt="">云境天气</a>
+    <nav aria-label="主导航"><a href="#features">功能</a><a href="https://github.com/demodeom/weather-android">GitHub ↗</a></nav>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="eyebrow"><span></span> CLOUDSCAPE WEATHER / ANDROID 11+</p>
+        <h1 id="title">抬头之前，<br><em>先看看天。</em></h1>
+        <p class="intro">从此刻的云，到未来十天的雨。云境天气把预报和天气图表放进同一页，让出门前的决定简单一点。</p>
+        <div class="buttons">
+          <a class="button primary" href="demo/">体验网页原型 <span aria-hidden="true">↗</span></a>
+          <a class="button" href="https://github.com/demodeom/weather-android/tree/main/android-app">查看 Android 源码</a>
+        </div>
+      </div>
+
+      <figure class="preview">
+        <div class="orbit" aria-hidden="true"></div>
+        <div class="phone">
+          <div class="phone-top"><span>广州 · 黄埔区</span><span>实时天气</span></div>
+          <div class="current"><div><strong>24°</strong><p>晴间多云</p><small>最高 27° · 最低 19°</small></div><span class="weather-mark" aria-hidden="true"><i></i></span></div>
+          <div class="forecast">
+            <p>逐小时预报 <small>未来 24 小时</small></p>
+            <ul><li>现在 <b>24°</b></li><li>15:00 <b>25°</b></li><li>16:00 <b>24°</b></li><li>17:00 <b>23°</b></li></ul>
+          </div>
+          <div class="forecast trend">
+            <p>温度趋势</p>
+            <svg viewBox="0 0 240 52" aria-hidden="true"><path d="M0 43H240M0 24H240" stroke="#ffffff24"/><path d="M0 36C24 36 29 17 52 17S80 29 105 29 136 8 165 8 203 23 240 34" fill="none" stroke="#a5edf9" stroke-width="3" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <figcaption>界面示意 · 示例数据</figcaption>
+      </figure>
+    </section>
+
+    <section class="features" id="features" aria-labelledby="feature-title">
+      <p class="eyebrow">FORECAST &amp; DETAILS</p>
+      <h2 id="feature-title">近看每个小时，远看未来十天。</h2>
+      <div class="feature-grid">
+        <article><span class="index">01 / 预报</span><h3>24 小时 · 10 日</h3><p>滑动查看每小时的气温和降水概率，或展开某一天，查看白天和夜间的天气。</p></article>
+        <article><span class="index">02 / 图表</span><h3>12 项天气详情</h3><p>温度走势、风向罗盘、空气质量、紫外线、日出日落与月相，用图表一眼看清。</p></article>
+        <article><span class="index">03 / 城市</span><h3>常看的天气，随手切换</h3><p>支持自动识别地区，也能搜索并保存城市或区县。开启夜间模式，或将天气放到 Android 桌面。</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell footer">
+    <p>云境天气 · 仅供学习交流</p>
+    <p>天气数据来源：MSN 天气。本站与 Microsoft 无官方关联。</p>
+  </footer>
+</body>
+</html>
