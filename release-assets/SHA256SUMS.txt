@@ -1,0 +1,5 @@
+3072648bcd066b6b2f0adbf7d377bdd5e8deff7da16358d2f06f368ef19ed97d  cloudscape-weather-v0.1.1-arm64-v8a.apk
+a5f88d62d54f37d5c64395362f9d779c5d9b8a3d8950962ab28f77defe7a8d87  cloudscape-weather-v0.1.1-armeabi-v7a.apk
+5170afbb8e9f35c4541d9900055fcbbfcd0668a8f3fada96d43910466483a4c5  cloudscape-weather-v0.1.1-universal.apk
+68907c1d4e2b258d9034121627db876a98d963aaf2f2ed7c485c6002491c8113  cloudscape-weather-v0.1.1-x86_64.apk
+1cc3c484c026fb2ef2fb6c84662d7f8465893c9dbde562b17c7f746615839b5c  cloudscape-weather-v0.1.1-x86.apk

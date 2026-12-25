@@ -1,0 +1,36 @@
+name: Upload v0.1.1 Android release assets
+
+on:
+  push:
+    branches: [release-upload-v0.1.1]
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify and upload missing release assets
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS.txt
+          for asset in cloudscape-weather-v0.1.1-*.apk SHA256SUMS.txt; do
+            digest=$(sha256sum "$asset" | cut -d ' ' -f 1)
+            existing=$(gh api --paginate repos/"$GITHUB_REPOSITORY"/releases/tags/v0.1.1 --jq '.assets[] | [.name, .state, .digest] | @tsv' | awk -F '\t' -v asset="$asset" '$1 == asset { print $2 " " $3 }')
+            if [[ "$existing" == "uploaded sha256:$digest" ]]; then
+              continue
+            fi
+            if [[ "$existing" == starter* ]]; then
+              gh release delete-asset v0.1.1 "$asset" --yes
+            elif [[ -n "$existing" ]]; then
+              echo "An asset named $asset exists with a different digest" >&2
+              exit 1
+            fi
+            gh release upload v0.1.1 "$asset"
+          done
+          gh release view v0.1.1 --json assets --jq '.assets[].name'
