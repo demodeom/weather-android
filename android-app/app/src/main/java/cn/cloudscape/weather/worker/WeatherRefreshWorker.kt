@@ -7,17 +7,18 @@ import androidx.work.WorkerParameters
 import cn.cloudscape.weather.data.WeatherDatabase
 import cn.cloudscape.weather.data.WeatherRepository
 import cn.cloudscape.weather.widget.WeatherWidget
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 class WeatherRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        val dao = WeatherDatabase.getInstance(applicationContext).weatherDao()
         val database = WeatherDatabase.getInstance(applicationContext)
-        val repository = WeatherRepository(dao, database.cityDao())
-        repository.ensureDefaultCity()
+        val repository = WeatherRepository(database.weatherDao(), database.cityDao())
         database.cityDao().observeAll().first().forEach { city -> repository.refresh(city) }
         WeatherWidget().updateAll(applicationContext)
         Result.success()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         Result.retry()
     }

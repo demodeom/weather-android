@@ -21,15 +21,14 @@ import androidx.glance.unit.ColorProvider
 import androidx.compose.ui.unit.dp
 import cn.cloudscape.weather.MainActivity
 import cn.cloudscape.weather.data.WeatherDatabase
-import cn.cloudscape.weather.data.WeatherRepository
-import kotlinx.coroutines.flow.first
 
 class WeatherWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: android.content.Context, id: GlanceId) {
         val database = WeatherDatabase.getInstance(context)
-        val snapshot = database.weatherDao().observe("guangzhou").first()
+        val location = database.cityDao().currentLocation()
+        val snapshot = location?.let { database.weatherDao().get(it.cityId) }
         provideContent {
-            WidgetContent(city = snapshot?.cityName ?: "广州", temperature = snapshot?.temperatureC?.let { "$it°" } ?: "--°", condition = snapshot?.condition ?: "天气加载中")
+            WidgetContent(city = location?.cityName ?: "当前位置", temperature = snapshot?.temperatureC?.let { "$it°" } ?: "--°", condition = snapshot?.condition ?: "暂无天气数据")
         }
     }
 }
