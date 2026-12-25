@@ -2,9 +2,9 @@
 
 > 仅供学习交流，非 MSN / Microsoft 官方应用，与 Microsoft 无任何关联。
 
-**项目官网：** [云境天气](https://demodeom.github.io/weather-android/) · [体验网页原型](https://demodeom.github.io/weather-android/demo/)
+**项目官网：** [云境天气](https://demodeom.github.io/weather-android/)
 
-官网源码位于 `website/`。GitHub Pages 使用 GitHub Actions 发布；推送官网、网页原型或启动器图标的变更到 `main` 会自动部署。
+官网源码位于 `website/`。GitHub Pages 使用 GitHub Actions 发布；推送官网、部署流程或启动器图标的变更到 `main` 会自动部署。
 
 ## 打开方式
 

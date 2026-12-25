@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - 'website/**'
-      - 'ui-design/**'
       - 'android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -32,9 +31,8 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Stage static site
         run: |
-          mkdir -p _site/assets _site/demo
+          mkdir -p _site/assets
           cp -R website/. _site/
-          cp -R ui-design/index.html ui-design/ui-assets _site/demo/
           cp android-app/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png _site/assets/logo.png
       - uses: actions/upload-pages-artifact@v3
         with:
