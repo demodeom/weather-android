@@ -1,6 +1,7 @@
 package cn.cloudscape.weather.data
 
 import android.content.Context
+import android.text.Html
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -14,9 +15,7 @@ import androidx.room.Transaction
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.text.DateFormat
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CancellationException
@@ -493,9 +492,22 @@ internal data class MsnWebLocation(
 
 object WeatherApi {
     private val client = OkHttpClient.Builder().build()
+    private val clientSettingsAttribute = Regex(
+        """\bdata-client-settings\s*=\s*(["'])(.*?)\1""",
+        RegexOption.DOT_MATCHES_ALL,
+    )
 
     suspend fun clientConfig(): ResolvedConfig {
-        val response = retrofit("https://assets.msn.cn/").create(ResolverService::class.java).resolveConfig()
+        val version = withContext(Dispatchers.Default) {
+            // The Resolver expects a published web bundle version, which can lag the calendar.
+            val settings = clientSettingsAttribute.find(weatherPageHtml())?.groupValues?.get(2)
+                ?: error("MSN 天气网页缺少客户端设置")
+            val decoded = Html.fromHtml(settings, Html.FROM_HTML_MODE_LEGACY).toString()
+            JsonParser.parseString(decoded).asJsonObject.getAsJsonObject("bundleInfo")
+                ?.get("v")?.asString?.takeIf(String::isNotBlank)
+                ?: error("MSN 天气网页缺少配置版本")
+        }
+        val response = retrofit("https://assets.msn.cn/").create(ResolverService::class.java).resolveConfig(version)
         val config = response.configs["WeatherData/default"]?.properties?.weatherApi
             ?: error("Resolver 响应中缺少 WeatherData/default 配置")
         check(config.weatherAccess.isNotBlank() && config.appId.isNotBlank()) { "Resolver 配置缺少 API key 或 appId" }
@@ -516,8 +528,7 @@ object WeatherApi {
     }
 
     internal suspend fun msnWebLocation(): MsnWebLocation = withContext(Dispatchers.Default) {
-        val html = retrofit("https://www.msn.cn/").create(MsnWeatherPageService::class.java)
-            .weatherPage().use { it.string() }
+        val html = weatherPageHtml()
         val reduxData = Regex("""<script\b[^>]*\bid=["']redux-data["'][^>]*>(.*?)</script>""", RegexOption.DOT_MATCHES_ALL)
             .find(html)?.groupValues?.get(1) ?: error("MSN 天气网页未包含定位数据")
         val root = JsonParser.parseString(reduxData).asJsonObject
@@ -529,6 +540,9 @@ object WeatherApi {
         check(detected.isDetected) { "MSN 网页当前位置不是自动检测结果" }
         detected
     }
+
+    private suspend fun weatherPageHtml(): String = retrofit("https://www.msn.cn/")
+        .create(MsnWeatherPageService::class.java).weatherPage().use { it.string() }
 
     suspend fun searchPlaces(keyword: String, location: SavedCity?): PlacesResponse {
         // AutoSuggest can omit district matches without a search area, even with a market set.
@@ -561,10 +575,10 @@ internal interface ResolverService {
     @Headers("Accept: application/json", "Accept-Language: zh-CN,zh;q=0.9,en;q=0.8", "Origin: https://www.msn.cn", "Referer: https://www.msn.cn/zh-cn/weather")
     @GET("resolver/api/resolve/v3/config/")
     suspend fun resolveConfig(
+        @RetrofitQuery("v") version: String,
         @RetrofitQuery("expType") expType: String = "AppConfig",
         @RetrofitQuery("expInstance") expInstance: String = "default",
         @RetrofitQuery("apptype") appType: String = "weather",
-        @RetrofitQuery("v") version: String = SimpleDateFormat("yyyyMM01.100", Locale.US).format(Date()),
         @RetrofitQuery("targetScope") targetScope: String = """{"audienceMode":"adult","browser":{"browserType":"chrome","version":"131","ismobile":"false"},"deviceFormFactor":"desktop","domain":"www.msn.cn","locale":{"content":{"language":"zh","market":"cn"},"display":{"language":"zh","market":"cn"}},"os":"windows","modes":{"audienceMode":"adult"},"platform":"web","pageType":"weather::weathertoday","pageExperiments":[]}""",
     ): ResolverResponse
 }
