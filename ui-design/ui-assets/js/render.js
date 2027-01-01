@@ -17,7 +17,10 @@
     const S = ctx.state();
     const cur = c.current, today = c.daily[0];
     return `<section class="hero" aria-label="当前天气">
-      <div class="hero__eyebrow${S.refreshing ? ' is-loading' : ''}" id="heroEyebrow"><span class="hero__dot"></span>${S.refreshing ? '正在更新天气…' : '实况 · ' + esc(S.updated)}</div>
+      <div class="hero__status">
+        <div class="hero__eyebrow${S.refreshing ? ' is-loading' : ''}" id="heroEyebrow"><span class="hero__dot"></span>${S.refreshing ? '正在更新天气…' : '实况 · ' + esc(S.updated)}</div>
+        <span class="hero__pull-hint">下拉刷新</span>
+      </div>
       <div class="hero__row">
         <div class="hero__temp"><span>${ctx.fmt(cur.temp)}</span><sup>°</sup></div>
         <div class="hero__art"><img src="${ctx.icon(c.icon)}" alt="${esc(cur.cap)}" draggable="false"></div>
@@ -105,22 +108,18 @@
     const compass = x => `<svg class="compass" viewBox="0 0 24 24" aria-hidden="true" style="transform:rotate(${x.dir}deg)"><circle cx="12" cy="12" r="10.5" fill="rgba(255,255,255,.12)"/><path d="M12 3.8 15.2 12h-6.4z" fill="#fff"/><path d="M12 20.2 8.8 12h6.4z" fill="rgba(255,255,255,.35)"/></svg>`;
     return `<section class="card details" aria-label="当前详情">
       <div class="card__head"><div class="card__title">${ctx.use('i-sliders')}当前详情</div><span class="card__hint">实时观测 · ${esc(cur.cap)}</span></div>
-      <div class="tiles">${tiles.map(function (x) {
-        return `<div class="tile" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.09)">
-          <div class="tile__head"><span class="tile__ico">${ctx.use('i-' + x.ico)}</span>${x.label}${x.dir != null ? compass(x) : ''}</div>
-          <div class="tile__value">${x.value}<small>${esc(x.unit)}</small></div>
-          <div class="tile__sub">${esc(x.sub)}</div>
-        </div>`;
-      }).join('')}</div>
+      <div class="life-grid">${tiles.map(x => summaryTile(x.ico, x.label, `${x.value}${x.unit === '%' ? '' : ' '}${x.unit}`, x.sub, x.dir != null ? compass(x) : '')).join('')}</div>
     </section>`;
+  }
+
+  function summaryTile(icon, name, value, detail, indicator = '') {
+    return `<div class="life"><span class="life__ico">${ctx.use('i-' + icon)}</span><span class="life__txt"><span class="life__name"><span>${esc(name)}</span>${indicator}</span><span class="life__level">${esc(value)}</span><span class="life__desc" title="${esc(detail)}">${esc(detail)}</span></span></div>`;
   }
 
   function lifeCard(c) {
     return `<section class="card life-card" aria-label="生活指数">
       <div class="card__head"><div class="card__title">${ctx.use('i-heart')}生活指数</div><span class="card__hint">今日建议</span></div>
-      <div class="life-grid">${c.life.map(function (x) {
-        return `<div class="life"><span class="life__ico">${ctx.use('i-' + x.icon)}</span><span class="life__txt"><span class="life__name" style="display:block">${x.name}</span><span class="life__level" style="display:block">${x.level}</span><span class="life__desc" style="display:block">${x.desc}</span></span></div>`;
-      }).join('')}</div>
+      <div class="life-grid">${c.life.map(x => summaryTile(x.icon, x.name, x.level, x.desc)).join('')}</div>
     </section>`;
   }
 
@@ -129,13 +128,16 @@
   }
 
   /* ---------------- 城市 ---------------- */
-  function cityCard(c) {
+  function cityCard(c, isAutomatic) {
     const S = ctx.state();
     const cur = c.current, today = c.daily[0];
-    const active = c.id === S.cityId, loc = c.id === 'guangzhou';
-    return `<div class="city-card card${active ? ' is-active' : ''}" role="button" tabindex="0" data-city="${c.id}" aria-label="${c.name}，${c.sub}，${esc(cur.cap)}，${ctx.t(cur.temp)}，最高 ${ctx.t(today.hi)}，最低 ${ctx.t(today.lo)}${active ? '，当前城市' : ''}">
+    const active = c.id === S.cityId;
+    const isDefault = c.id === S.defaultCityId;
+    const defaultAction = isDefault ? '取消首页' : '设为首页';
+    return `<article class="city-card card${active ? ' is-active' : ''}">
+      <div class="city-card__summary" role="button" tabindex="0" data-city="${c.id}" aria-label="${c.name}，${c.sub}，${esc(cur.cap)}，${ctx.t(cur.temp)}，最高 ${ctx.t(today.hi)}，最低 ${ctx.t(today.lo)}${active ? '，当前城市' : ''}">
       <div class="city-card__left">
-        <div class="city-card__name">${c.name}<span class="city-card__badges">${loc ? `<span class="badge badge--loc">${ctx.use('i-pin')}定位</span>` : ''}${active ? '<span class="badge">当前</span>' : ''}</span></div>
+        <div class="city-card__name">${c.name}<span class="city-card__badges">${ctx.isDeviceCity(c.id) ? '<span class="badge badge--loc">手机定位</span>' : isAutomatic ? '<span class="badge">MSN 估算</span>' : ''}${isDefault ? '<span class="badge badge--home">首页</span>' : ''}${active ? '<span class="badge">当前</span>' : ''}</span></div>
         <div class="city-card__sub">${c.sub}</div>
         <div class="city-card__meta">${esc(cur.cap)} · 最高 <b>${ctx.t(today.hi)}</b> / 最低 <b>${ctx.t(today.lo)}</b></div>
       </div>
@@ -143,8 +145,10 @@
         <img class="city-card__icon" src="${ctx.icon(c.icon)}" alt="" draggable="false">
         <div class="city-card__temps"><div class="city-card__temp num">${ctx.t(cur.temp)}</div><div class="city-card__range">${ctx.t(today.lo)} / ${ctx.t(today.hi)}</div></div>
       </div>
-      ${!loc ? `<button class="city-card__del" type="button" data-del="${c.id}" aria-label="移除 ${c.name}">${ctx.use('i-x')}</button>` : ''}
-    </div>`;
+      </div>
+      <button class="text-btn city-card__home${isDefault ? ' is-on' : ''}" type="button" data-default-city="${c.id}" aria-label="${c.name}：${defaultAction}">${ctx.use('i-home')}${defaultAction}</button>
+      ${!isAutomatic && S.edit ? `<button class="city-card__del" type="button" data-del="${c.id}" aria-label="移除 ${c.name}">${ctx.use('i-x')}</button>` : ''}
+    </article>`;
   }
 
   /* ---------------- 搜索 ---------------- */
@@ -249,6 +253,11 @@
 
       <section class="card" aria-label="偏好设置">
         <div class="card__head"><div class="card__title">${ctx.use('i-sliders')}偏好设置</div><span class="card__hint">Settings</span></div>
+        <button class="set-row" type="button" data-goto="cities">
+          <span class="set-row__ico">${ctx.use('i-buildings')}</span>
+          <span class="set-row__txt"><span class="set-row__label" style="display:block">城市管理</span><span class="set-row__sub" style="display:block">查看、添加或移除城市</span></span>
+          ${ctx.use('i-chev-right', 'set-row__chev')}
+        </button>
         <div class="set-row">
           <span class="set-row__ico">${ctx.use('i-thermo')}</span>
           <span class="set-row__txt"><span class="set-row__label" style="display:block">温度单位</span><span class="set-row__sub" style="display:block">同时影响所有页面的温度显示</span></span>

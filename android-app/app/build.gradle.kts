@@ -14,8 +14,8 @@ android {
         applicationId = "cn.cloudscape.weather"
         minSdk = 30
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 5
+        versionName = "0.1.4"
     }
 
     if (providers.gradleProperty("releaseAbiApks").orNull == "true") {

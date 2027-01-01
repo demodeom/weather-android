@@ -13,13 +13,14 @@
   const homeContent = $('#homeContent');
   const citiesPage = $('#page-cities');
   const aboutPage = $('#page-about');
-  const refreshBtn = $('#refreshBtn');
   const loadbar = $('#loadbar');
   const ptr = $('#ptr');
   const ptrText = $('#ptrText');
-  const tabbar = $('#tabbar');
+  const viewport = $('#viewport');
   const searchBtn = $('#searchBtn');
-  const locBtn = $('#locBtn');
+  const homeBadge = $('#homeBadge');
+  const locationBadge = $('#locationBadge');
+  const locationNotice = $('#locationNotice');
   const searchBackdrop = $('#searchBackdrop');
   const searchPanel = $('#searchPanel');
   const searchField = $('#searchField');
@@ -39,11 +40,13 @@
 
   const STORAGE_KEY = 'yunjing-weather-ui-v1';
   const DEFAULT_SAVED = ['guangzhou', 'shenzhen', 'shanghai', 'beijing', 'chengdu', 'harbin'];
-  const TAB_ORDER = ['home', 'cities', 'about'];
+  const LOCATION_DEMO = { device: 'guangzhou', denied: 'shenzhen', off: 'shenzhen' };
+  let locationScenario = 'device';
 
   function defaultState() {
     return {
-      unit: 'c', night: false, auto: true, saved: DEFAULT_SAVED.slice(), cityId: 'guangzhou',
+      unit: 'c', night: false, auto: true, saved: DEFAULT_SAVED.slice(), cityId: null,
+      defaultCityId: null, lastCityId: null, locationPromptShown: false,
       recent: ['shanghai', 'beijing'], edit: false, hourIdx: 0, sheetDay: 0, refreshing: false, updated: '14:28 更新'
     };
   }
@@ -62,7 +65,10 @@
         p.saved.forEach(function (id) { if (WD.cities[id] && ids.indexOf(id) === -1) ids.push(id); });
         if (ids.length) state.saved = ids;
       }
-      if (p.cityId && WD.cities[p.cityId]) state.cityId = p.cityId;
+      if (cityPages().includes(p.defaultCityId)) state.defaultCityId = p.defaultCityId;
+      const lastCityId = p.lastCityId || p.cityId;
+      if (cityPages().includes(lastCityId)) state.lastCityId = lastCityId;
+      state.locationPromptShown = p.locationPromptShown === true;
       if (Array.isArray(p.recent)) {
         state.recent = [];
         p.recent.forEach(function (id) { if (WD.cities[id] && state.recent.indexOf(id) === -1) state.recent.push(id); });
@@ -73,17 +79,22 @@
   function persist() {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        unit: state.unit, night: state.night, auto: state.auto, saved: state.saved, cityId: state.cityId, recent: state.recent
+        unit: state.unit, night: state.night, auto: state.auto, saved: state.saved, recent: state.recent,
+        defaultCityId: state.defaultCityId, lastCityId: state.lastCityId, locationPromptShown: state.locationPromptShown
       }));
     } catch (e) { /* 忽略本地存储异常 */ }
   }
 
-  function city() { return WD.cities[state.cityId] || WD.cities.guangzhou; }
+  function city() { return WD.cities[state.cityId]; }
+  function locationCityId() { return LOCATION_DEMO[locationScenario]; }
+  function cityPages() { return [locationCityId()].concat(state.saved.filter(function (id) { return id !== locationCityId(); })); }
+  function isDeviceCity(id) { return locationScenario === 'device' && id === locationCityId(); }
+  function startupCityId() { return state.defaultCityId || state.lastCityId || locationCityId(); }
   function useIcon(id, cls) { return '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
   function fmt(v) { const n = Math.round(state.unit === 'f' ? v * 9 / 5 + 32 : v); return String(n === 0 ? 0 : n); }
   function temp(v) { return fmt(v) + '°'; }
 
-  R.init({ state: function () { return state; }, t: temp, fmt: fmt, icon: WD.iconPath, use: useIcon, esc: R.esc });
+  R.init({ state: function () { return state; }, t: temp, fmt: fmt, icon: WD.iconPath, use: useIcon, isDeviceCity: isDeviceCity });
 
   /* ---------------- 渲染 ---------------- */
   function applyTheme() {
@@ -97,7 +108,10 @@
   function renderHome(withEnter) {
     const c = city();
     $('#cityName').textContent = c.name;
-    $('#citySub').textContent = c.sub;
+    $('#citySub').textContent = c.id === locationCityId() && locationScenario !== 'device' ? c.sub + ' · MSN 估算' : c.sub;
+    locationBadge.hidden = !isDeviceCity(c.id);
+    if (c.id !== locationCityId()) locationNotice.hidden = true;
+    homeBadge.hidden = c.id !== state.defaultCityId;
     state.hourIdx = Math.max(0, Math.min(state.hourIdx, c.hourly.length - 1));
     homeContent.innerHTML = R.hero(c) + R.hourlyCard(c) + R.dailyCard(c) + R.aqiCard(c) + R.tilesCard(c) + R.lifeCard(c) + R.foot();
     homeContent.classList.remove('enter');
@@ -105,15 +119,41 @@
   }
 
   function renderCities() {
-    $('#citiesSub').textContent = '已添加 ' + state.saved.length + ' 个城市 · 当前：' + city().name;
+    $('#citiesSub').textContent = '共 ' + cityPages().length + ' 个城市 · 当前：' + city().name;
     editCitiesBtn.textContent = state.edit ? '完成' : '编辑';
     editCitiesBtn.classList.toggle('is-on', state.edit);
     editCitiesBtn.setAttribute('aria-pressed', state.edit ? 'true' : 'false');
     cityList.classList.toggle('is-editing', state.edit);
-    cityList.innerHTML = state.saved.map(function (id) { return R.cityCard(WD.cities[id]); }).join('');
+    cityList.innerHTML = cityPages().map(function (id) { return R.cityCard(WD.cities[id], id === locationCityId()); }).join('');
   }
 
   function renderAbout() { aboutContent.innerHTML = R.about(); }
+
+  function renderPager() {
+    const pages = cityPages();
+    const index = pages.indexOf(state.cityId);
+    const next = WD.cities[pages[index + 1]];
+    const previous = WD.cities[pages[index - 1]];
+    const guide = '<span>左右滑动切换城市</span><span>' + (index + 1) + ' / ' + pages.length + '</span>';
+    $('#weatherGuide').innerHTML = pagerButton(-1, previous?.name) + guide + pagerButton(1, next ? next.name : '关于');
+    $('#aboutGuide').innerHTML = pagerButton(-1, WD.cities[pages[pages.length - 1]].name) + '<span>关于 · 最后一页</span>' + pagerButton(1);
+  }
+
+  function pagerButton(direction, label) {
+    return '<button class="pager-guide__arrow" type="button" data-step="' + direction + '"' +
+      (label ? ' aria-label="查看' + label + '" title="' + label + '"' : ' disabled') + '>' +
+      useIcon(direction < 0 ? 'i-back' : 'i-chev-right') + '</button>';
+  }
+
+  function maybeShowLocationNotice() {
+    if (locationScenario === 'device' || state.locationPromptShown || state.defaultCityId || state.lastCityId || city().id !== locationCityId()) return;
+    const serviceOff = locationScenario === 'off';
+    $('#locationNoticeTitle').textContent = serviceOff ? '手机定位尚未开启' : '允许访问手机位置？';
+    $('#enableLocation').textContent = serviceOff ? '打开定位' : '授权定位';
+    locationNotice.hidden = false;
+    state.locationPromptShown = true;
+    persist();
+  }
 
   /* ---------------- 搜索 ---------------- */
   let searchTimer = null, focusTimer = null, searchQuery = '', searchLoading = false, searchResults = [];
@@ -160,6 +200,8 @@
     renderSearch();
     searchBackdrop.classList.add('is-open');
     searchPanel.classList.add('is-open');
+    searchPanel.inert = false;
+    viewport.inert = true;
     searchBody.scrollTop = 0;
     clearTimeout(focusTimer);
     focusTimer = setTimeout(function () {
@@ -174,7 +216,10 @@
     searchLoading = false;
     searchPanel.classList.remove('is-open');
     searchBackdrop.classList.remove('is-open');
+    searchPanel.inert = true;
+    viewport.inert = false;
     try { searchInput.blur(); } catch (e) { }
+    (currentTab === 'cities' ? addCityBtn : searchBtn).focus({ preventScroll: true });
   }
 
   function pickCity(id) {
@@ -192,36 +237,55 @@
   let currentTab = 'home';
 
   function setTab(name) {
-    if (TAB_ORDER.indexOf(name) === -1) name = 'home';
-    if (name !== 'home') { closeSearch(); closeSheet(); }
+    if (name !== 'cities' && name !== 'about') name = 'home';
+    closeSearch(); closeSheet();
     currentTab = name;
-    tabbar.dataset.active = String(TAB_ORDER.indexOf(name));
-    $$('.tab', tabbar).forEach(function (b) {
-      const on = b.dataset.tab === name;
-      b.classList.toggle('is-active', on);
-      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
-    });
     $$('.page').forEach(function (p) { p.classList.toggle('is-active', p.id === 'page-' + name); });
     if (name === 'cities') renderCities();
-    if (name === 'about') renderAbout();
+    if (name === 'about') { renderAbout(); aboutPage.scrollTop = 0; }
+    renderPager();
     try { window.history.replaceState(null, '', '#' + name); } catch (e) { }
   }
 
   function selectCity(id, animate) {
     const c = WD.cities[id];
     if (!c) return;
+    if (!cityPages().includes(id)) state.saved.push(id);
     const changed = state.cityId !== id;
     state.cityId = id;
+    state.lastCityId = id;
     state.hourIdx = 0;
     state.sheetDay = 0;
     state.edit = false;
     persist();
     applyTheme();
     renderHome(animate !== false && changed);
-    renderCities();
     setTab('home');
     homePage.scrollTop = 0;
     resetPtrInstant();
+  }
+
+  function stepPage(direction) {
+    if (currentTab === 'cities' || searchPanel.classList.contains('is-open') || daySheet.classList.contains('is-open')) return;
+    const pages = cityPages().concat('about');
+    const index = pages.indexOf(currentTab === 'about' ? 'about' : state.cityId);
+    const next = pages[index + direction];
+    if (!next) return;
+    if (next === 'about') setTab('about'); else selectCity(next, false);
+    const page = next === 'about' ? aboutPage : homePage;
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      page.animate([{ transform: 'translateX(' + direction * 44 + 'px)', opacity: .45 }, { transform: 'translateX(0)', opacity: 1 }], { duration: 240, easing: 'ease-out' });
+    }
+  }
+
+  function toggleDefaultCity(id) {
+    const isDefault = state.defaultCityId === id;
+    state.defaultCityId = isDefault ? null : id;
+    persist();
+    homeBadge.hidden = state.cityId !== state.defaultCityId;
+    renderCities();
+    $('[data-default-city="' + id + '"]', cityList).focus({ preventScroll: true });
+    showToast(isDefault ? '已取消默认首页' : '已将' + WD.cities[id].name + '设为首页');
   }
 
   function chooseCity(id) {
@@ -234,23 +298,28 @@
 
   function removeCity(id) {
     const idx = state.saved.indexOf(id);
-    if (idx === -1 || id === 'guangzhou') return;
+    if (idx === -1 || id === locationCityId()) return;
     const name = WD.cities[id].name;
+    const wasDefault = state.defaultCityId === id;
     state.saved.splice(idx, 1);
+    if (wasDefault) state.defaultCityId = null;
+    if (state.lastCityId === id) state.lastCityId = null;
     state.recent = state.recent.filter(function (x) { return x !== id; });
     if (state.cityId === id) {
-      state.cityId = 'guangzhou'; state.hourIdx = 0; state.sheetDay = 0;
+      state.cityId = startupCityId(); state.hourIdx = 0; state.sheetDay = 0;
       homePage.scrollTop = 0;
       applyTheme(); renderHome(false);
     }
     persist();
     renderCities();
+    renderPager();
     showToast('已移除 ' + name, {
       actionLabel: '撤销', duration: 4600,
       onAction: function () {
         if (state.saved.indexOf(id) !== -1) return;
         state.saved.splice(Math.min(idx, state.saved.length), 0, id);
-        persist(); renderCities();
+        if (wasDefault && !state.defaultCityId) state.defaultCityId = id;
+        persist(); renderCities(); renderHome(false); renderPager();
         showToast('已恢复 ' + name);
       }
     });
@@ -293,7 +362,6 @@
   function refreshWeather(source) {
     if (state.refreshing) return;
     state.refreshing = true;
-    refreshBtn.classList.add('is-spinning');
     loadbar.classList.add('is-loading');
     const eb = $('#heroEyebrow');
     if (eb) { eb.classList.add('is-loading'); eb.innerHTML = '<span class="hero__dot"></span>正在更新天气…'; }
@@ -301,7 +369,6 @@
     refreshTimer = setTimeout(function () {
       state.refreshing = false;
       state.updated = '刚刚更新';
-      refreshBtn.classList.remove('is-spinning');
       loadbar.classList.remove('is-loading');
       const cur = $('#heroEyebrow');
       if (cur) { cur.classList.remove('is-loading'); cur.innerHTML = '<span class="hero__dot"></span>实况 · 刚刚更新'; }
@@ -343,13 +410,15 @@
     closeSearch(); closeSheet();
     try { window.localStorage.removeItem(STORAGE_KEY); } catch (e) { }
     state = defaultState();
-    refreshBtn.classList.remove('is-spinning');
+    state.cityId = startupCityId();
+    locationNotice.hidden = true;
     loadbar.classList.remove('is-loading');
     resetPtrInstant();
     applyTheme();
     renderHome(false);
-    renderCities();
-    renderAbout();
+    setTab('home');
+    homePage.scrollTop = 0;
+    maybeShowLocationNotice();
     showToast('已清除本地数据并恢复默认设置');
   }
 
@@ -402,7 +471,7 @@
   }
 
   /* ---------------- 下拉刷新（触摸） ---------------- */
-  let ptrStart = null, ptrDist = 0, ptrActive = false, ptrResetTimer = null;
+  let ptrStart = null, ptrStartX = 0, ptrDist = 0, ptrActive = false, ptrResetTimer = null;
   const PTR_TRIGGER = 54;
 
   function resetPtrInstant() {
@@ -434,13 +503,25 @@
 
   /* ---------------- 事件绑定 ---------------- */
   function bindEvents() {
-    tabbar.addEventListener('click', function (e) {
-      const b = e.target.closest('.tab');
-      if (b) setTab(b.dataset.tab);
-    });
     searchBtn.addEventListener('click', function () { openSearch(); });
-    locBtn.addEventListener('click', function () { openSearch(); });
-    refreshBtn.addEventListener('click', function () { refreshWeather('button'); });
+    $('#backToAbout').addEventListener('click', function () { setTab('about'); });
+    $('#skipLocation').addEventListener('click', function () { locationNotice.hidden = true; });
+    $('#enableLocation').addEventListener('click', function () {
+      locationNotice.hidden = true;
+      locationScenario = 'device';
+      selectCity(locationCityId(), true);
+      showToast('已切换至手机定位 · 演示');
+    });
+
+    viewport.addEventListener('click', function (e) {
+      const arrow = e.target.closest('[data-step]');
+      if (arrow) {
+        stepPage(Number(arrow.dataset.step));
+        const guide = currentTab === 'about' ? '#aboutGuide' : '#weatherGuide';
+        const focusTarget = $(guide + ' [data-step="' + arrow.dataset.step + '"]:enabled') || $(guide + ' [data-step]:enabled');
+        focusTarget?.focus({ preventScroll: true });
+      }
+    });
 
     // 首页内容（事件委托）
     homeContent.addEventListener('click', function (e) {
@@ -476,6 +557,8 @@
     });
     addCityBtn.addEventListener('click', function () { openSearch(); });
     cityList.addEventListener('click', function (e) {
+      const homeAction = e.target.closest('[data-default-city]');
+      if (homeAction) { toggleDefaultCity(homeAction.dataset.defaultCity); return; }
       const del = e.target.closest('[data-del]');
       if (del) { e.stopPropagation(); removeCity(del.dataset.del); return; }
       const card = e.target.closest('[data-city]');
@@ -483,8 +566,8 @@
     });
     cityList.addEventListener('keydown', function (e) {
       if (e.key !== 'Enter' && e.key !== ' ') return;
-      const card = e.target.closest('.city-card');
-      if (!card || e.target.closest('[data-del]')) return;
+      const card = e.target.closest('[data-city]');
+      if (!card) return;
       e.preventDefault();
       chooseCity(card.dataset.city);
     });
@@ -541,6 +624,7 @@
     aboutContent.addEventListener('click', function (e) {
       const unitBtn = e.target.closest('[data-unit]');
       if (unitBtn) { setUnit(unitBtn.dataset.unit); return; }
+      if (e.target.closest('[data-goto="cities"]')) setTab('cities');
       if (e.target.closest('#clearDataBtn')) resetAll();
     });
     aboutContent.addEventListener('change', function (e) {
@@ -548,12 +632,47 @@
       if (e.target.id === 'autoSwitch') setAuto(e.target.checked);
     });
 
-    // 键盘：Esc 关闭浮层
+    // 键盘：Esc 关闭浮层，方向键切换城市
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape') return;
-      if (daySheet.classList.contains('is-open')) closeSheet();
-      else if (searchPanel.classList.contains('is-open')) closeSearch();
+      if (e.key === 'Escape') {
+        if (daySheet.classList.contains('is-open')) closeSheet();
+        else if (searchPanel.classList.contains('is-open')) closeSearch();
+        else if (currentTab === 'cities') setTab('about');
+        return;
+      }
+      if (e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input, textarea, select, .hourly__scroller')) return;
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') stepPage(e.key === 'ArrowLeft' ? -1 : 1);
     });
+
+    // 城市滑动和下拉刷新共享方向判断，逐小时预报保留原生横向滚动。
+    let swipe = null, swipeConsumed = false;
+    viewport.addEventListener('pointerdown', function (e) {
+      if (!e.isPrimary || e.button !== 0 || currentTab === 'cities') return;
+      if (e.target.closest('input, label, .hourly__scroller, .topbar__actions, .location-notice')) return;
+      if (!e.target.closest('.page--home.is-active, .page--about.is-active')) return;
+      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, axis: null };
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (!swipe || swipe.id !== e.pointerId || swipe.axis) return;
+      const dx = Math.abs(e.clientX - swipe.x), dy = Math.abs(e.clientY - swipe.y);
+      if (Math.max(dx, dy) < 12) return;
+      swipe.axis = dx > dy ? 'x' : 'y';
+      if (swipe.axis === 'x') resetPtrInstant();
+    });
+    window.addEventListener('pointerup', function (e) {
+      if (!swipe || swipe.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x;
+      if (swipe.axis === 'x' && Math.abs(dx) >= 48) {
+        swipeConsumed = true;
+        stepPage(dx < 0 ? 1 : -1);
+        setTimeout(function () { swipeConsumed = false; }, 80);
+      }
+      swipe = null;
+    });
+    window.addEventListener('pointercancel', function (e) { if (swipe?.id === e.pointerId) swipe = null; });
+    viewport.addEventListener('click', function (e) {
+      if (swipeConsumed) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
 
     // 下拉刷新：触摸（移动端）与鼠标拖拽（桌面预览）
     function applyPtr(dy) {
@@ -566,9 +685,10 @@
       ptrText.textContent = ready ? '松开立即刷新' : '下拉刷新';
     }
     homePage.addEventListener('touchstart', function (e) {
-      if (state.refreshing || homePage.scrollTop > 0 || e.touches.length !== 1) return;
+      if (state.refreshing || homePage.scrollTop > 0 || e.touches.length !== 1 || e.target.closest('button, .hourly__scroller')) return;
       clearTimeout(ptrResetTimer);
       ptrStart = e.touches[0].clientY;
+      ptrStartX = e.touches[0].clientX;
       ptrDist = 0; ptrActive = true;
       homeInner.style.transition = 'none';
       ptr.style.transition = 'none';
@@ -576,6 +696,7 @@
     homePage.addEventListener('touchmove', function (e) {
       if (!ptrActive || ptrStart == null) return;
       const dy = e.touches[0].clientY - ptrStart;
+      if (Math.abs(e.touches[0].clientX - ptrStartX) > Math.abs(dy)) { resetPtrInstant(); return; }
       if (dy <= 0 || homePage.scrollTop > 0) {
         if (dy <= 0) endPtr();
         return;
@@ -584,7 +705,7 @@
       applyPtr(dy);
     }, { passive: false });
     homePage.addEventListener('touchend', endPtr);
-    homePage.addEventListener('touchcancel', endPtr);
+    homePage.addEventListener('touchcancel', resetPtrInstant);
 
     homePage.addEventListener('pointerdown', function (e) {
       if (e.pointerType !== 'mouse' || e.button !== 0) return;
@@ -597,7 +718,7 @@
       ptr.style.transition = 'none';
     });
     window.addEventListener('pointermove', function (e) {
-      if (!ptrActive || e.pointerType !== 'mouse' || ptrStart == null) return;
+      if (!ptrActive || e.pointerType !== 'mouse' || ptrStart == null || swipe?.axis !== 'y') return;
       const dy = e.clientY - ptrStart;
       if (dy <= 0) {
         if (ptrDist > 0) {
@@ -611,7 +732,7 @@
       applyPtr(dy);
     });
     window.addEventListener('pointerup', function (e) { if (e.pointerType === 'mouse') endPtr(); });
-    window.addEventListener('pointercancel', function (e) { if (e.pointerType === 'mouse') endPtr(); });
+    window.addEventListener('pointercancel', function (e) { if (e.pointerType === 'mouse') resetPtrInstant(); });
   }
 
   let hsDrag = null, hsMoved = false;
@@ -627,21 +748,28 @@
 
   /* ---------------- 初始化 ---------------- */
   function init() {
+    const params = new URLSearchParams(window.location.search);
+    const scenario = params.get('location');
+    if (Object.hasOwn(LOCATION_DEMO, scenario)) locationScenario = scenario;
     loadState();
     buildFx();
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('city') && WD.cities[params.get('city')]) { state.cityId = params.get('city'); state.hourIdx = 0; }
+    const previewCity = params.get('city');
+    state.cityId = Object.hasOwn(WD.cities, previewCity) ? previewCity : startupCityId();
+    if (!cityPages().includes(state.cityId)) state.saved.push(state.cityId);
     if (params.get('unit') === 'f') state.unit = 'f';
     if (params.get('night') === '1') state.night = true;
-    if (params.get('city') || params.get('unit') || params.get('night')) persist();
 
     const hash = (window.location.hash || '').replace('#', '');
     applyTheme();
     renderHome(false);
     renderCities();
-    renderAbout();
     if (hash === 'cities' || hash === 'about') setTab(hash); else setTab('home');
     bindEvents();
+    if (currentTab === 'home') {
+      if (!previewCity) maybeShowLocationNotice();
+      state.lastCityId = state.cityId;
+      persist();
+    }
 
     if (hash === 'search' || params.get('search')) {
       const prefill = params.get('search') || '';

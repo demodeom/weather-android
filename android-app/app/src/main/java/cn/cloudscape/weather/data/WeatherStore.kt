@@ -72,7 +72,13 @@ data class SavedCity(
     val latitude: Double,
     val longitude: Double,
     val isPinned: Boolean = false,
-)
+) {
+    val isDeviceLocation: Boolean get() = cityId == DEVICE_LOCATION_ID
+
+    companion object {
+        const val DEVICE_LOCATION_ID = "device_location"
+    }
+}
 
 @Entity(tableName = "forecast_cache")
 data class ForecastCache(
@@ -113,7 +119,7 @@ interface WeatherDao {
 
 @Dao
 interface CityDao {
-    @RoomQuery("SELECT * FROM saved_city WHERE NOT (isPinned = 1 AND (cityId = 'guangzhou' OR cityId GLOB 'location_*')) ORDER BY isPinned DESC, cityName COLLATE NOCASE")
+    @RoomQuery("SELECT * FROM saved_city WHERE NOT (isPinned = 1 AND (cityId = 'guangzhou' OR cityId GLOB 'location_*')) ORDER BY isPinned DESC, rowid")
     fun observeAll(): Flow<List<SavedCity>>
 
     @RoomQuery("SELECT * FROM saved_city WHERE cityId = :cityId LIMIT 1")
@@ -237,14 +243,20 @@ class WeatherRepository(private val dao: WeatherDao, private val cityDao: CityDa
         val latitude = place.geo?.latitude ?: error("地点缺少纬度")
         val longitude = place.geo.longitude ?: error("地点缺少经度")
         val city = SavedCity(
-            cityId = place.id?.takeIf(String::isNotBlank) ?: "${latitude}_${longitude}",
+            cityId = checkNotNull(place.savedCityId),
             cityName = place.name?.takeIf(String::isNotBlank) ?: "未命名地点",
             region = place.address?.addressRegion.orEmpty(),
             country = place.address?.addressCountry.orEmpty(),
             latitude = latitude,
             longitude = longitude,
         )
+        cityDao.get(city.cityId)?.let { return it }
         cityDao.upsert(city)
+        return city
+    }
+
+    suspend fun saveDeviceLocation(city: SavedCity): SavedCity {
+        cityDao.saveCurrentLocation(city)
         return city
     }
 
@@ -254,7 +266,8 @@ class WeatherRepository(private val dao: WeatherDao, private val cityDao: CityDa
 
     suspend fun refreshIfNeeded(city: SavedCity) {
         val cachedDay = parseForecast(dao.getForecast(city.cityId)).first.firstOrNull()
-        if (dao.get(city.cityId) != null && cachedDay?.detailInsights != null) return
+        val snapshot = dao.get(city.cityId)
+        if (snapshot?.latitude == city.latitude && snapshot.longitude == city.longitude && cachedDay?.detailInsights != null) return
         try {
             refresh(city)
         } catch (cancelled: CancellationException) {
@@ -470,7 +483,15 @@ data class PlaceSuggestion(
     val name: String? = null,
     val geo: PlaceCoordinates? = null,
     val address: PlaceAddress? = null,
-)
+) {
+    val savedCityId: String?
+        get() {
+            id?.takeIf(String::isNotBlank)?.let { return it }
+            val latitude = geo?.latitude ?: return null
+            val longitude = geo.longitude ?: return null
+            return "${latitude}_${longitude}"
+        }
+}
 data class PlaceCoordinates(val latitude: Double? = null, val longitude: Double? = null)
 data class PlaceAddress(
     val addressCountry: String? = null,

@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#164fc4">
   <meta name="description" content="云境天气 · 基于 MSN 天气接口资料的 Android 天气 App HTML 高保真交互原型（仅供学习交流）">
   <title>云境天气 · Android 天气 App UI 原型</title>
+  <link rel="icon" href="ui-assets/icons/sunny.svg" type="image/svg+xml">
   <link rel="stylesheet" href="ui-assets/css/base.css">
   <link rel="stylesheet" href="ui-assets/css/home.css">
   <link rel="stylesheet" href="ui-assets/css/pages.css">
@@ -21,6 +22,7 @@
       <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
       <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
       <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M10 21v-7h4v7"/></symbol>
       <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4.8h6V7"/><path d="m6.2 7 .9 13h9.8l.9-13"/><path d="M10 11v5.5M14 11v5.5"/></symbol>
       <symbol id="i-back" viewBox="0 0 24 24"><path d="m14.5 6-6 6 6 6"/></symbol>
       <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 3.2s6 6.2 6 10.4a6 6 0 0 1-12 0c0-4.2 6-10.4 6-10.4Z"/></symbol>
@@ -90,16 +92,24 @@
             <section class="page page--home is-active" id="page-home" aria-label="天气首页">
               <div class="home-inner" id="homeInner">
               <header class="topbar">
-                <button class="loc-btn" id="locBtn" aria-label="切换城市">
-                  <span class="loc-btn__pin"><svg class="ico"><use href="#i-pin"/></svg></span>
-                  <span class="loc-btn__text"><strong id="cityName">广州</strong><small id="citySub">天河 · 广东</small></span>
-                  <svg class="ico"><use href="#i-chev-down"/></svg>
-                </button>
+                <div class="city-heading">
+                  <span class="city-heading__pin" id="locationBadge" role="img" aria-label="手机定位" hidden><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg></span>
+                  <span class="city-heading__text"><strong id="cityName">广州</strong><small id="citySub">天河 · 广东</small></span>
+                </div>
+                <span class="home-badge" id="homeBadge" hidden><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>首页</span>
                 <div class="topbar__actions">
-                  <button class="icon-btn" id="searchBtn" aria-label="搜索城市"><svg class="ico"><use href="#i-search"/></svg></button>
-                  <button class="icon-btn" id="refreshBtn" aria-label="刷新天气"><svg class="ico"><use href="#i-refresh"/></svg></button>
+                  <button class="icon-btn" id="searchBtn" aria-label="添加城市" title="添加城市"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg></button>
                 </div>
               </header>
+              <div class="pager-guide" id="weatherGuide"></div>
+              <aside class="location-notice" id="locationNotice" aria-label="定位提示" hidden>
+                <strong id="locationNoticeTitle"></strong>
+                <p>当前显示 MSN 天气估算的位置。开启手机定位可获得更准确的当地天气。</p>
+                <div class="location-notice__actions">
+                  <button class="text-btn" id="skipLocation" type="button">暂不</button>
+                  <button class="text-btn is-on" id="enableLocation" type="button"></button>
+                </div>
+              </aside>
               <div class="stack" id="homeContent"></div>
               </div>
             </section>
@@ -109,36 +119,33 @@
               <div class="subpage">
                 <div class="page-head">
                   <div>
-                    <h1 class="page-title">城市</h1>
+                    <h1 class="page-title">城市管理</h1>
                     <div class="page-sub" id="citiesSub">已添加 0 个城市</div>
                   </div>
                   <button class="text-btn" id="editCitiesBtn" aria-pressed="false">编辑</button>
                 </div>
                 <div class="city-list" id="cityList"></div>
                 <button class="add-city" id="addCityBtn"><svg class="ico"><use href="#i-plus"/></svg>添加城市</button>
-                <p class="cities-tip">点击城市卡片切换天气 · 开启「编辑」可移除城市<br>当前定位城市不可移除，数据来源 MSN 天气</p>
+                <button class="add-city secondary-action" id="backToAbout" type="button"><svg class="ico"><use href="#i-back"/></svg>返回关于</button>
+                <p class="cities-tip">点击城市卡片查看天气 · 可在卡片中设置或取消默认首页<br>开启「编辑」可移除手动添加的城市</p>
               </div>
             </section>
 
             <!-- 关于 -->
             <section class="page page--about" id="page-about" aria-label="关于与免责声明">
+              <div class="pager-guide" id="aboutGuide"></div>
               <div class="subpage" id="aboutContent"></div>
             </section>
           </div>
 
-          <!-- 底部导航 -->
-          <nav class="tabbar" id="tabbar" data-active="0" aria-label="主导航">
-            <span class="tabbar__ind" aria-hidden="true"></span>
-            <button class="tab is-active" data-tab="home" aria-current="page"><svg class="ico"><use href="#i-weather"/></svg><span>天气</span></button>
-            <button class="tab" data-tab="cities"><svg class="ico"><use href="#i-buildings"/></svg><span>城市</span></button>
-            <button class="tab" data-tab="about"><svg class="ico"><use href="#i-info"/></svg><span>关于</span></button>
-          </nav>
-
           <!-- 搜索面板 -->
           <div class="backdrop backdrop--top" id="searchBackdrop"></div>
-          <section class="search-panel" id="searchPanel" role="dialog" aria-modal="true" aria-label="搜索城市">
+          <section class="search-panel" id="searchPanel" role="dialog" aria-modal="true" aria-labelledby="searchTitle" inert>
             <div class="search-panel__head">
               <button class="icon-btn icon-btn--sm" id="searchBack" aria-label="关闭搜索"><svg class="ico"><use href="#i-back"/></svg></button>
+              <div><h1 id="searchTitle">添加城市</h1><p>搜索城市或区县，添加到天气页</p></div>
+            </div>
+            <div class="search-panel__query">
               <div class="search-field" id="searchField">
                 <svg class="ico"><use href="#i-search"/></svg>
                 <input id="searchInput" type="search" placeholder="搜索城市或区县（支持拼音）" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="搜索城市">
@@ -164,7 +171,7 @@
       </div>
     </div>
 
-    <div class="stage__hint">支持 <b>城市搜索与切换 · 温度单位 · 下拉刷新 · 逐小时选择 · 每日详情 · 城市管理</b><br>数据来源：MSN 天气（Microsoft） · 本原型仅供学习交流</div>
+    <div class="stage__hint"><b>在天气页顶部向下拖动刷新 · 左右拖动或使用 ← / → 切换城市</b><br>数据来源：MSN 天气（Microsoft） · 本原型使用离线演示数据</div>
   </div>
 
   <script src="ui-assets/js/data.js"></script>
